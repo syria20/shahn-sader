@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#d32f1e">
+<title>شحن صادر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Reem+Kufi:wght@600;700&family=IBM+Plex+Mono:wght@600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<style>
+/* VOICE: practical, warm, a working tool for two partners
+   IDEA: a parcel waybill / shipping label on kraft paper
+   PICTURE: the add-order form drawn as a label, the new code stamped in red
+   COLOUR and TYPE: kraft ground, brown-black ink, stamp red; Reem Kufi + IBM Plex Sans Arabic, Plex Mono for codes
+   LAYOUT: one column: label form on top, totals strip, then the orders as label cards */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1ec,#15130f);--card:light-dark(#ffffff,#221e18);--ink:light-dark(#1d1812,#f3ede4);
+--mute:light-dark(#6b6157,#b3a999);--line:light-dark(#ddd5ca,#3d362c);--red:light-dark(#d32f1e,#ff6b57);
+--ok:light-dark(#1a8f4c,#4cd68a);--field:light-dark(#fbfaf7,#1a1712);
+--ahmad:light-dark(#1f62d6,#6aa2ff);--ismail:light-dark(#8a3ec9,#c18cf2);
+--sy:light-dark(#0b8793,#35c6d3);--de:light-dark(#1a8f4c,#4cd68a);--dn:light-dark(#c26a00,#ffaa3d);--cash:light-dark(#3f4c5e,#9fb0c6);--on:light-dark(#fff,#15130f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:980px;margin:0 auto;padding:14px max(3vw,10px) 40px}
+h1{font:700 clamp(22px,4vw,30px)/1.1 "Reem Kufi",sans-serif;margin:0 0 2px}
+.sub{color:var(--mute);margin:0 0 10px;font-size:13px}
+.note{background:var(--red);color:#fff;border-radius:8px;padding:6px 10px;margin:0 0 10px;font-size:13px}
+.note[hidden]{display:none}
+.label{background:var(--card);border:2px solid var(--ink);border-radius:12px;position:relative}
+.lhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-bottom:2px dashed var(--line)}
+.lhead b{font:700 16px "Reem Kufi",sans-serif}
+.who{display:flex;gap:5px;align-items:center}
+.who.pay{flex-wrap:wrap}
+.who button{font:inherit;font-size:13px;font-weight:700;min-height:32px;padding:0 10px;border-radius:999px;border:2px solid var(--c,var(--ink));background:transparent;color:var(--c,var(--ink));cursor:pointer}
+.who button[aria-pressed=true]{background:var(--c,var(--ink));color:var(--on)}
+[data-p=ahmad],[data-f=ahmad],[data-cp=ahmad],[data-pdf=ahmad]{--c:var(--ahmad)}
+[data-p=ismail],[data-f=ismail],[data-cp=ismail],[data-pdf=ismail]{--c:var(--ismail)}
+[data-pay=sy],[data-y=sy]{--c:var(--sy)}[data-pay=de],[data-y=de]{--c:var(--de)}[data-pay=dn],[data-y=dn]{--c:var(--dn)}[data-pay=cash],[data-y=cash]{--c:var(--cash)}
+[data-s=new]{--c:var(--red)}[data-s=done]{--c:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.f{padding:6px 12px;border-bottom:1px solid var(--line)}
+.grid .f:nth-child(odd){border-inline-end:1px solid var(--line)}
+.f.wide{grid-column:1/-1;border-inline-end:0!important}
+.f label{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}
+.f input,.f textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:5px 9px;min-height:36px}
+.f textarea{min-height:38px;height:38px;resize:vertical}
+.unit{position:relative}.unit span{position:absolute;inset-inline-end:9px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:12px;pointer-events:none}
+.unit input{padding-inline-end:58px;direction:ltr;text-align:right}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--ahmad);outline-offset:1px}
+.lfoot{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 12px}
+.next{font-size:12px;color:var(--mute)}
+.btn{font:inherit;font-size:13px;font-weight:700;min-height:34px;padding:0 14px;border-radius:8px;border:0;background:var(--c,var(--red));color:var(--on);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--c,var(--ink));border:2px solid var(--c,var(--ink))}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.err{color:var(--red);font-size:13px;min-height:0;padding:0 12px;margin:0}
+.err:not(:empty){padding-bottom:6px}
+.stamp{position:absolute;inset-inline-end:130px;bottom:10px;background:var(--card);border:2px solid var(--red);color:var(--red);border-radius:6px;padding:2px 8px;font:600 16px "IBM Plex Mono",monospace;direction:ltr;transform:rotate(-5deg);display:none;align-items:center;gap:8px}
+.stamp.on{display:flex;animation:st .35s ease-out}
+.stamp button{font:500 12px "IBM Plex Sans Arabic";background:var(--red);color:#fff;border:0;border-radius:5px;min-height:26px;padding:0 8px;cursor:pointer}
+@keyframes st{from{transform:rotate(-5deg) scale(1.8);opacity:0}}
+@media(prefers-reduced-motion:reduce){.stamp.on{animation:none}}
+.totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 8px}
+.t{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--c,var(--ink));border-radius:8px;padding:6px 10px}
+.t small{display:block;color:var(--mute);font-size:12px}
+.t strong{font:700 16px/1.2 "IBM Plex Sans Arabic",sans-serif;white-space:nowrap;color:var(--c,var(--ink))}
+.t.big strong{font-size:20px;color:var(--red)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.bar input{flex:1 1 100%;font:inherit;font-size:16px;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 10px}
+.bar>span{display:flex;gap:4px;flex-wrap:wrap}
+.chip{font:inherit;font-size:12px;font-weight:700;min-height:28px;padding:0 9px;border-radius:999px;border:1.5px solid var(--c,var(--line));background:var(--card);color:var(--c,var(--ink));cursor:pointer}
+.chip[aria-pressed=true]{background:var(--c,var(--ink));border-color:var(--c,var(--ink));color:var(--on)}
+[data-f=all][aria-pressed=true],[data-s=all][aria-pressed=true],[data-y=all][aria-pressed=true]{color:var(--card)}
+.list{display:grid;gap:6px}
+.o{background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--c,var(--line));border-radius:8px;padding:6px 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.o.done{opacity:.7}
+.code{font:600 14px "IBM Plex Mono",monospace;direction:ltr;border:1.5px solid var(--ink);border-radius:5px;padding:0 6px;white-space:nowrap}
+.o .c{font-weight:500;overflow-wrap:anywhere}
+.o .m{color:var(--mute);font-size:12px}
+.o .num{text-align:left;white-space:nowrap}
+.o .num b{font:700 15px "IBM Plex Sans Arabic",sans-serif;display:block}
+.o .act{grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap;align-items:center;border-top:1px dashed var(--line);padding-top:4px;margin-top:2px}
+.o .act button{font:inherit;font-size:12px;min-height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.o .act button.sure{background:var(--red);color:#fff;border-color:var(--red)}
+.tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;background:var(--c,var(--mute));color:var(--on)}
+.tag.done{--c:var(--ok)}.tag.new{--c:var(--red)}
+.pdf{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.pdf[hidden],.pbtns[hidden]{display:none}
+.pdf b{font:700 14px "Reem Kufi",sans-serif}
+.pbtns{display:flex;gap:5px;flex-wrap:wrap}
+.pdf small{flex-basis:100%;color:var(--mute);font-size:11px}
+.subt{margin:0 0 6px;font-weight:700;font-size:13px}
+.empty{text-align:center;color:var(--mute);padding:20px 10px;border:2px dashed var(--line);border-radius:10px}
+@media(max-width:600px){.totals{grid-template-columns:repeat(2,minmax(0,1fr))}.o{grid-template-columns:minmax(0,1fr) auto}.o .code{justify-self:start}.o .mid{grid-column:1/-1;order:3}.o .act{order:4}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>طلبات الشحن الصادر</h1>
+  <p class="sub">أحمد وإسماعيل — رمز، وزن، محتوى وسعر لكل زبون</p>
+  <p class="note" id="note" hidden></p>
+
+  <form class="label" id="form" autocomplete="off">
+    <div class="stamp" id="stamp"><span id="stampCode"></span><button type="button" id="copy">نسخ</button></div>
+    <div class="lhead">
+      <b id="formTitle">طلب جديد</b>
+      <div class="who" role="group" aria-label="الطلب لمين"><span class="next" style="align-self:center">الطلب لـ</span>
+        <button type="button" data-p="ahmad" aria-pressed="true">أحمد</button>
+        <button type="button" data-p="ismail" aria-pressed="false">إسماعيل</button>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="f wide"><label for="codeIn">الرمز</label><input id="codeIn" dir="ltr" style="text-align:right;font:600 18px 'IBM Plex Mono',monospace" placeholder="اكتب الرمز"></div>
+      <div class="f"><label for="cust">اسم الزبون</label><input id="cust" placeholder="مثلاً: أبو محمد"></div>
+      <div class="f"><label for="phone">رقم الهاتف (اختياري)</label><input id="phone" inputmode="tel" dir="ltr"></div>
+      <div class="f"><label for="weight">الوزن</label><div class="unit"><input id="weight" inputmode="decimal" placeholder="0"><span>كغ</span></div></div>
+      <div class="f"><label for="price">السعر</label><div class="unit"><input id="price" inputmode="decimal" placeholder="0"><span>€</span></div></div>
+      <div class="f wide"><label>طريقة الدفع</label><div class="who pay" id="payBtns" role="group" aria-label="طريقة الدفع"><button type="button" data-pay="sy" aria-pressed="false">دفع بسوريا</button><button type="button" data-pay="de" aria-pressed="false">تحويل تم</button><button type="button" data-pay="dn" aria-pressed="false">تحويل لم يتم</button><button type="button" data-pay="cash" aria-pressed="false">كاش</button></div></div>
+      <div class="f wide"><label for="content">المحتوى</label><textarea id="content" placeholder="مثلاً: ملابس، أدوية، قطع سيارات…"></textarea></div>
+      <div class="f wide"><label for="boxes">عدد الكراتين</label><div class="unit"><input id="boxes" inputmode="numeric" placeholder="0"><span>كرتونة</span></div></div>
+    </div>
+    <p class="err" id="err"></p>
+    <div class="lfoot">
+      <span class="next" id="nextWrap"></span>
+      <span style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn ghost" id="cancel" hidden>إلغاء</button>
+        <button class="btn" id="save">إضافة الطلب</button>
+      </span>
+    </div>
+  </form>
+
+  <div class="totals" id="totals"></div>
+
+  <div class="pdf" id="pdfBox">
+    <b>تقرير</b>
+    <span class="pbtns" id="pdfBtns" hidden>
+      <button class="btn" data-pdf="ahmad">PDF أحمد</button>
+      <button class="btn" data-pdf="ismail">PDF إسماعيل</button>
+      <button class="btn ghost" data-pdf="all">PDF الكل</button>
+    </span>
+    <span class="pbtns">
+      <button class="btn ghost" data-cp="ahmad">نسخ أحمد</button>
+      <button class="btn ghost" data-cp="ismail">نسخ إسماعيل</button>
+      <button class="btn ghost" data-cp="all">نسخ الكل</button>
+    </span>
+    <span class="pbtns">
+      <button class="btn ghost" id="bkOut" style="--c:var(--mute)">نسخة احتياطية</button>
+      <label class="btn ghost" style="--c:var(--mute);display:inline-flex;align-items:center">استرجاع<input type="file" id="bkIn" accept=".json,application/json" hidden></label>
+    </span>
+    <span class="pbtns">
+      <label class="btn ghost" style="--c:var(--ahmad);display:inline-flex;align-items:center">استيراد PDF<input type="file" id="pdfIn" accept=".pdf,application/pdf" hidden></label>
+    </span>
+    <small id="pdfMsg">التقرير والنسخ حسب الفلاتر المختارة تحت. البيانات محفوظة على هالجهاز بس — اعمل نسخة احتياطية كل فترة.</small>
+  </div>
+
+  <div class="bar">
+    <input id="q" type="search" placeholder="بحث بالرمز، الاسم أو المحتوى">
+    <span style="display:flex;gap:6px;flex-wrap:wrap" id="pf">
+      <button class="chip" data-f="all" aria-pressed="true">الكل</button>
+      <button class="chip" data-f="ahmad" aria-pressed="false">أحمد</button>
+      <button class="chip" data-f="ismail" aria-pressed="false">إسماعيل</button>
+    </span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap" id="sf">
+      <button class="chip" data-s="all" aria-pressed="true">كل الحالات</button>
+      <button class="chip" data-s="new" aria-pressed="false">لم يُشحن</button>
+      <button class="chip" data-s="done" aria-pressed="false">تم الشحن</button>
+    </span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap" id="yf">
+      <button class="chip" data-y="all" aria-pressed="true">كل طرق الدفع</button>
+      <button class="chip" data-y="sy" aria-pressed="false">دفع بسوريا</button>
+      <button class="chip" data-y="de" aria-pressed="false">تحويل تم</button>
+      <button class="chip" data-y="dn" aria-pressed="false">تحويل لم يتم</button>
+      <button class="chip" data-y="cash" aria-pressed="false">كاش</button>
+    </span>
+  </div>
+  <p class="subt" id="subt"></p>
+  <div class="list" id="list"><div class="empty">جاري التحميل…</div></div>
+</div>
+
+<script>
+{
+const KEY='shahn_orders_v1';
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(orders))}catch(e){note('ما انحفظت البيانات على الجهاز!')}}
+function saveFile(name,blob){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+const PAY={sy:'دفع بسوريا',de:'تحويل تم',dn:'تحويل لم يتم',cash:'كاش'};const payName=k=>PAY[k]||'—';
+const P={ahmad:{name:'أحمد',pre:'A'},ismail:{name:'إسماعيل',pre:'I'}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(',','.'));return isFinite(n)?n:NaN};
+const fmt=(n,d=2)=>Number(n||0).toLocaleString('de-DE',{minimumFractionDigits:0,maximumFractionDigits:d});
+const day=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString('de-DE')};
+let orders=[],partner='ahmad',fP='all',fS='all',fY='all',pay='',editId=null,col=null,canWrite=true,loaded=false;
+
+function setPartner(p){partner=p;document.querySelectorAll('.who:not(.pay) button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p))}
+function note(t){$('note').textContent=t||'';$('note').hidden=!t}
+
+function render(){
+  const sum=a=>a.reduce((s,o)=>s+(+o.price||0),0);
+  const kg=orders.reduce((s,o)=>s+(+o.weight||0),0),bxs=orders.reduce((s,o)=>s+(+o.boxes||0),0);
+  const t=[['عدد الطلبات',orders.length],['الوزن الكلي',fmt(kg,1)+' كغ · '+bxs+' كرتونة'],['أحمد',fmt(sum(orders.filter(o=>o.partner==='ahmad')))+' €'],['إسماعيل',fmt(sum(orders.filter(o=>o.partner==='ismail')))+' €']];
+  $('totals').innerHTML=`<div class="t big" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;--c:var(--red)"><small>المجموع الكلي</small><strong>${esc(fmt(sum(orders)))} €</strong></div>`+t.map(([a,b],i)=>`<div class="t" style="--c:var(--${['ink','ink','ahmad','ismail'][i]})"><small>${a}</small><strong>${esc(b)}</strong></div>`).join('');
+  const q=$('q').value.trim().toLowerCase();
+  const rows=orders.filter(o=>(fP==='all'||o.partner===fP)&&(fY==='all'||o.pay===fY)&&(fS==='all'||(fS==='done'?o.shipped:!o.shipped))&&(!q||[o.code,o.customer,o.content,o.phone].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+  $('subt').textContent=rows.length?`المعروض: ${rows.length} طلب · ${rows.reduce((s,o)=>s+(+o.boxes||0),0)} كرتونة · ${fmt(rows.reduce((s,o)=>s+(+o.weight||0),0),1)} كغ · المجموع ${fmt(sum(rows))} €`:'';
+  if(!loaded){return}
+  $('list').innerHTML=rows.length?rows.map(o=>`<div class="o${o.shipped?' done':''}" style="--c:var(--${o.partner==='ismail'?'ismail':'ahmad'})">
+    <span class="code">${esc(o.code)}</span>
+    <div class="mid"><div class="c">${esc(o.content)||'—'}${o.boxes?' · <b>'+esc(o.boxes)+' كرتونة</b>':''}</div><div class="m">${esc(o.customer)||'بدون اسم'}${o.phone?' · <span dir="ltr">'+esc(o.phone)+'</span>':''} ·${esc(day(o.createdAt))}</div></div>
+    <div class="num"><b>${esc(fmt(o.price))} €</b><span class="m">${esc(fmt(o.weight,2))} كغ</span></div>
+    <div class="act"><span class="tag" style="--c:var(--${o.partner==='ismail'?'ismail':'ahmad'})">${esc(P[o.partner]?.name||'')}</span><span class="tag" style="--c:var(--${PAY[o.pay]?o.pay:'mute'})">${esc(payName(o.pay))}</span><span class="tag ${o.shipped?'done':'new'}">${o.shipped?'تم الشحن':'لم يُشحن'}</span>
+    ${canWrite?`<button data-a="ship" data-id="${esc(o.id)}">${o.shipped?'إرجاع لـ لم يُشحن':'تم الشحن ✓'}</button><button data-a="edit" data-id="${esc(o.id)}">تعديل</button><button data-a="del" data-id="${esc(o.id)}">حذف</button>`:''}
+    <button data-a="copy" data-id="${esc(o.id)}">نسخ التفاصيل</button></div></div>`).join('')
+  :`<div class="empty">${orders.length?'ما في نتائج للبحث':'لسا ما في طلبات — أضف أول طلب من فوق'}</div>`;
+}
+
+async function put(id,data){
+  if(col){await col.doc(id).set(data)}
+  const i=orders.findIndex(o=>o.id===id);const row={id,...data};
+  if(!col){i>=0?orders[i]=row:orders.push(row);persist();render()}
+}
+function resetForm(){editId=null;$('form').reset();$('formTitle').textContent='طلب جديد';$('save').textContent='إضافة الطلب';$('cancel').hidden=true;$('nextWrap').hidden=false;$('err').textContent='';setPay('');setPartner(partner)}
+
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!canWrite){$('err').textContent='ما عندك صلاحية تعديل على هالصفحة';return}
+  const codeIn=$('codeIn').value.trim();
+  if(!codeIn){$('err').textContent='اكتب الرمز';$('codeIn').focus();return}
+  if(orders.some(o=>o.id!==editId&&String(o.code).toLowerCase()===codeIn.toLowerCase())){$('err').textContent='هالرمز مستخدم قبل لطلب تاني';$('codeIn').focus();return}
+  const w=num($('weight').value),pr=num($('price').value),content=$('content').value.trim();
+  if(!(w>0)){$('err').textContent='اكتب الوزن بالكيلو';$('weight').focus();return}
+  if(!(pr>=0)||$('price').value.trim()===''){$('err').textContent='اكتب السعر';$('price').focus();return}
+  if(!content){$('err').textContent='اكتب المحتوى';$('content').focus();return}
+  const bx=num($('boxes').value);
+  if(!(bx>=1)||bx%1){$('err').textContent='اكتب عدد الكراتين';$('boxes').focus();return}
+  if(!pay){$('err').textContent='اختار طريقة الدفع';return}
+  $('err').textContent='';$('save').disabled=true;
+  const old=editId&&orders.find(o=>o.id===editId);
+  const id=editId||('o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  const code=codeIn;
+  const data={code,partner:old?old.partner:partner,customer:$('cust').value.trim(),phone:$('phone').value.trim(),weight:w,price:pr,pay,content,boxes:bx,shipped:old?!!old.shipped:false,createdAt:old?old.createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  try{await put(id,data);if(!old){$('stampCode').textContent=code;const s=$('stamp');s.classList.remove('on');void s.offsetWidth;s.classList.add('on')}resetForm()}
+  catch(x){$('err').textContent=x&&x.code==='quota_exceeded'?'المساحة امتلأت — احذف طلبات قديمة':'ما انحفظ الطلب، جرّب مرة تانية'}
+  $('save').disabled=false;
+});
+$('cancel').onclick=resetForm;
+function setPay(k){pay=k||'';$('payBtns').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pay===pay))}
+$('payBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>setPay(b.dataset.pay));
+document.querySelectorAll('.who:not(.pay) button').forEach(b=>b.onclick=()=>{if(!editId)setPartner(b.dataset.p)});
+const chips=(g,k,set)=>$(g).querySelectorAll('.chip').forEach(b=>b.onclick=()=>{set(b.dataset[k]);$(g).querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()});
+chips('pf','f',v=>fP=v);chips('yf','y',v=>fY=v);chips('sf','s',v=>fS=v);
+$('q').oninput=render;
+async function copy(t,btn){try{await navigator.clipboard.writeText(t);if(btn){const o=btn.textContent;btn.textContent='انسخ ✓';setTimeout(()=>btn.textContent=o,1500)}}catch(e){}}
+$('copy').onclick=e=>copy($('stampCode').textContent,e.target);
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;const o=orders.find(x=>x.id===b.dataset.id);if(!o)return;const {id,...rest}=o;
+  if(b.dataset.a==='copy')copy(`رمز: ${o.code}\nالزبون: ${o.customer||'-'}\nالمحتوى: ${o.content}\nالوزن: ${fmt(o.weight,2)} كغ\nالسعر: ${fmt(o.price)} €`,b);
+  if(b.dataset.a==='ship'){b.disabled=true;try{await put(id,{...rest,shipped:!o.shipped,updatedAt:new Date().toISOString()})}catch(x){note('ما انحفظ التغيير')}b.disabled=false}
+  if(b.dataset.a==='edit'){editId=id;partner=o.partner;document.querySelectorAll('.who:not(.pay) button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.p===o.partner));
+    $('codeIn').value=o.code||'';$('cust').value=o.customer||'';$('phone').value=o.phone||'';$('weight').value=o.weight;$('price').value=o.price;$('content').value=o.content||'';$('boxes').value=o.boxes||'';setPay(o.pay);
+    $('formTitle').textContent='تعديل '+o.code;$('save').textContent='حفظ التعديل';$('cancel').hidden=false;$('nextWrap').hidden=true;$('stamp').classList.remove('on');window.scrollTo({top:0,behavior:'smooth'})}
+  if(b.dataset.a==='del'){
+    if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='متأكد؟ اضغط مرة تانية';setTimeout(()=>{b.classList.remove('sure');b.textContent='حذف'},3500);return}
+    try{if(col)await col.doc(id).delete();else{orders=orders.filter(x=>x.id!==id);persist();render()}}catch(x){note('ما انحذف الطلب')}
+  }
+});
+setPartner('ahmad');
+
+// ---- PDF ----
+let dl=null;
+const W=1190,H=1684,M=60,RH=50;
+function fit(ctx,t,w){t=String(t??'');if(ctx.measureText(t).width<=w)return t;while(t&&ctx.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'}
+function drawPages(which,rows){
+  const all=which==='all';
+  const cols=[['الرمز',all?130:150,'ltr','code'],['الزبون',140,'rtl','customer'],['المحتوى',all?150:200,'rtl','content'],['كراتين',all?80:90,'ltr','bx']];
+  if(all)cols.push(['الشريك',100,'rtl','pn']);
+  cols.push(['الدفع',all?130:140,'rtl','py'],['الوزن (كغ)',all?100:110,'ltr','w'],['السعر (€)',130,'ltr','p'],['الحالة',110,'rtl','st']);
+  const sum=a=>a.reduce((s,o)=>s+(+o.price||0),0),kg=a=>a.reduce((s,o)=>s+(+o.weight||0),0);
+  const title=all?'كل الطلبات':'طلبات '+P[which].name;
+  const stTxt=fS==='all'?'':(fS==='done'?' — تم الشحن':' — لم يُشحن');
+  const first=24,per=27,pages=[];
+  let i=0;pages.push(rows.slice(0,first));i=first;while(i<rows.length){pages.push(rows.slice(i,i+per));i+=per}
+  const items=[['عدد الطلبات',String(rows.length)],['الوزن الكلي',fmt(kg(rows),2)+' كغ'],['عدد الكراتين',String(rows.reduce((s,o)=>s+(+o.boxes||0),0))]];
+  if(all)items.push(['أحمد',fmt(sum(rows.filter(o=>o.partner==='ahmad')))+' €'],['إسماعيل',fmt(sum(rows.filter(o=>o.partner==='ismail')))+' €']);
+  Object.keys(PAY).forEach(k=>items.push([PAY[k],fmt(sum(rows.filter(o=>o.pay===k)))+' €']));
+  const totH=38+Math.ceil(items.length/2)*44+90;
+  const lastRowsH=(pages.length===1?260:110)+pages[pages.length-1].length*RH+60;
+  if(lastRowsH+totH>H-90)pages.push([]);
+  const ink='#2a1d12',mute='#7a6450',red='#c3311d',line='#d6c2a4';
+  return pages.map((pr,pi)=>{
+    const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='middle';
+    let y=M;
+    if(pi===0){
+      x.direction='rtl';x.textAlign='right';x.fillStyle=ink;x.font='700 46px "Reem Kufi","IBM Plex Sans Arabic",sans-serif';
+      x.fillText(title+stTxt+(fY==='all'?'':' — '+PAY[fY]),W-M,y+24);
+      x.font='400 22px "IBM Plex Sans Arabic",sans-serif';x.fillStyle=mute;
+      x.fillText('شحن صادر — أحمد وإسماعيل · تاريخ التقرير: '+new Date().toLocaleDateString('de-DE')+' · عدد الطلبات: '+rows.length,W-M,y+80);
+      x.fillStyle=red;x.fillRect(M,y+112,W-2*M,4);y+=150;
+    }
+    if(pr.length){
+      x.fillStyle='#f3eadb';x.fillRect(M,y,W-2*M,RH);x.fillStyle=ink;x.font='700 20px "IBM Plex Sans Arabic",sans-serif';
+      let cx=W-M;cols.forEach(([h,w])=>{x.direction='rtl';x.textAlign='right';x.fillText(h,cx-10,y+RH/2);cx-=w});y+=RH;
+      pr.forEach((o,ri)=>{
+        if(ri%2){x.fillStyle='#fbf6ec';x.fillRect(M,y,W-2*M,RH)}
+        const v={code:o.code,customer:o.customer||'—',content:o.content,pn:P[o.partner]?.name||'',py:payName(o.pay),bx:o.boxes?String(o.boxes):'—',w:fmt(o.weight,2),p:fmt(o.price),st:o.shipped?'تم الشحن':'لم يُشحن'};
+        let cx=W-M;cols.forEach(([h,w,dir,k])=>{
+          x.fillStyle=k==='st'&&!o.shipped?red:ink;
+          x.font=(k==='code'?'600 20px "IBM Plex Mono",monospace':k==='p'?'700 20px "IBM Plex Sans Arabic",sans-serif':'400 20px "IBM Plex Sans Arabic",sans-serif');
+          x.direction=dir;x.textAlign='right';x.fillText(fit(x,v[k],w-20),cx-10,y+RH/2);cx-=w});
+        x.fillStyle=line;x.fillRect(M,y+RH-1,W-2*M,1);y+=RH;
+      });
+    }
+    if(pi===pages.length-1){
+      y+=40;x.strokeStyle=ink;x.lineWidth=3;x.strokeRect(M,y,W-2*M,totH-30);
+      let ty=y+38;
+      items.forEach(([a,b],k)=>{const colX=k%2?W/2-10:W-M-30;x.direction='rtl';x.textAlign='right';x.fillStyle=mute;x.font='400 22px "IBM Plex Sans Arabic",sans-serif';x.fillText(a+':',colX,ty);x.fillStyle=ink;x.font='700 24px "IBM Plex Sans Arabic",sans-serif';x.fillText(b,colX-170,ty);if(k%2)ty+=44});
+      if(items.length%2)ty+=44;
+      x.fillStyle=red;x.font='700 34px "Reem Kufi","IBM Plex Sans Arabic",sans-serif';x.direction='rtl';x.textAlign='right';
+      x.fillText('المبلغ الكلي: '+fmt(sum(rows))+' €',W-M-30,ty+10);
+    }
+    x.fillStyle=mute;x.font='400 18px "IBM Plex Sans Arabic",sans-serif';x.textAlign='center';x.direction='rtl';
+    x.fillText('صفحة '+(pi+1)+' من '+pages.length,W/2,H-40);
+    return c;
+  });
+}
+async function makePDF(which,btn){
+  const msg=$('pdfMsg');
+  if(!window.jspdf){msg.textContent='مكتبة الـ PDF ما تحمّلت، حدّث الصفحة وجرّب';return}
+  const rows=reportRows(which);
+  if(!rows.length){msg.textContent='ما في طلبات لهالتقرير';return}
+  const old=btn.textContent;btn.disabled=true;btn.textContent='جاري التجهيز…';
+  try{
+    await Promise.all(['400 20px "IBM Plex Sans Arabic"','700 20px "IBM Plex Sans Arabic"','700 40px "Reem Kufi"','600 20px "IBM Plex Mono"'].map(f=>document.fonts.load(f,'أبج A1')));
+    const pdf=new window.jspdf.jsPDF({unit:'pt',format:'a4',compress:true});
+    const pack=rows.map(({id,code,partner,customer,phone,weight,price,pay,content,boxes,shipped,createdAt})=>({id,code,partner,customer,phone,weight,price,pay,content,boxes,shipped,createdAt}));
+    pdf.setProperties({title:'Shahn report',subject:'shahn-data:'+(()=>{const b=new TextEncoder().encode(JSON.stringify({v:1,orders:pack}));let t='';for(let i=0;i<b.length;i++)t+=String.fromCharCode(b[i]);return btoa(t)})()});
+    drawPages(which,rows).forEach((c,i)=>{if(i)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',0.9),'JPEG',0,0,595.28,841.89)});
+    const name=(which==='all'?'shahn-alkol':which==='ahmad'?'shahn-ahmad':'shahn-ismail')+'-'+new Date().toISOString().slice(0,10)+'.pdf';
+    saveFile(name,pdf.output('blob'));
+    msg.textContent='انحفظ التقرير ✓';
+  }catch(e){
+    const c=e&&e.code;
+    msg.textContent=c==='declined'?'انلغى الحفظ':c==='host_unavailable'?'التطبيق ما بيقدر يحفظ ملفات هون — افتح الصفحة من المتصفح':c==='rate_limited'?'استنى شوي وجرّب كمان مرة':'صار خطأ بتجهيز الـ PDF';
+  }
+  btn.disabled=false;btn.textContent=old;
+}
+$('pdfBox').querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>makePDF(b.dataset.pdf,b));
+function reportRows(which){return orders.filter(o=>(which==='all'||o.partner===which)&&(fY==='all'||o.pay===fY)&&(fS==='all'||(fS==='done'?o.shipped:!o.shipped)))
+  .sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)))}
+function reportText(which){
+  const rows=reportRows(which),all=which==='all';
+  const sum=a=>a.reduce((s,o)=>s+(+o.price||0),0),kg=rows.reduce((s,o)=>s+(+o.weight||0),0);
+  const st=(fS==='all'?'':(fS==='done'?' (تم الشحن)':' (لم يُشحن)'))+(fY==='all'?'':' ('+PAY[fY]+')');
+  const L=[(all?'كل الطلبات':'طلبات '+P[which].name)+st+' — '+new Date().toLocaleDateString('de-DE'),''];
+  rows.forEach(o=>L.push([o.code,all?P[o.partner]?.name:null,o.customer||'-',o.content,(o.boxes||'-')+' كرتونة',fmt(o.weight,2)+' كغ',fmt(o.price)+' €',payName(o.pay),o.shipped?'تم الشحن':'لم يُشحن'].filter(v=>v!=null).join(' | ')));
+  L.push('','عدد الطلبات: '+rows.length,'عدد الكراتين: '+rows.reduce((s,o)=>s+(+o.boxes||0),0),'الوزن الكلي: '+fmt(kg,2)+' كغ');
+  if(all)L.push('أحمد: '+fmt(sum(rows.filter(o=>o.partner==='ahmad')))+' €','إسماعيل: '+fmt(sum(rows.filter(o=>o.partner==='ismail')))+' €');
+  Object.keys(PAY).forEach(k=>L.push(PAY[k]+': '+fmt(sum(rows.filter(o=>o.pay===k)))+' €'));
+  L.push('المبلغ الكلي: '+fmt(sum(rows))+' €');
+  return {rows,text:L.join('\n')};
+}
+$('pdfIn').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;const msg=$('pdfMsg');
+  if(!canWrite){msg.textContent='ما عندك صلاحية تضيف طلبات';return}
+  try{
+    const txt=new TextDecoder('latin1').decode(await f.arrayBuffer());
+    const m=txt.match(/\/Subject\s*\(shahn-data:([A-Za-z0-9+\/=]+)\)/);
+    if(!m){msg.textContent='هالـ PDF ما فيه بيانات طلبات — بس الـ PDF اللي طالع من التطبيق بعد هالتحديث بينقرا';return}
+    const bin=atob(m[1]),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    const d=JSON.parse(new TextDecoder().decode(bytes));if(!d||!Array.isArray(d.orders))throw 0;
+    const ids=new Set(orders.map(o=>o.id)),codes=new Set(orders.map(o=>String(o.code).toLowerCase()));let n=0,skip=0;
+    msg.textContent='جاري الاستيراد…';
+    for(const o of d.orders){
+      if(!o||typeof o!=='object'||!o.code){skip++;continue}
+      const id=String(o.id||('o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))).replace(/[^A-Za-z0-9_\-]/g,'').slice(0,60)||('o'+Math.random().toString(36).slice(2));
+      if(ids.has(id)||codes.has(String(o.code).toLowerCase())){skip++;continue}
+      const data={code:String(o.code),partner:o.partner==='ismail'?'ismail':'ahmad',customer:String(o.customer||''),phone:String(o.phone||''),weight:+o.weight||0,price:+o.price||0,pay:PAY[o.pay]?o.pay:'',content:String(o.content||''),boxes:+o.boxes||0,shipped:!!o.shipped,createdAt:String(o.createdAt||new Date().toISOString()),updatedAt:new Date().toISOString()};
+      await put(id,data);ids.add(id);codes.add(data.code.toLowerCase());n++;
+    }
+    msg.textContent='انضاف '+n+' طلب'+(skip?' · '+skip+' كانوا موجودين من قبل':'');
+  }catch(x){msg.textContent='ما قدرنا نقرأ هالـ PDF'}
+};
+$('pdfBox').querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{
+  const {rows,text}=reportText(b.dataset.cp);
+  if(!rows.length){$('pdfMsg').textContent='ما في طلبات لهالنسخ';return}
+  try{await navigator.clipboard.writeText(text);const o=b.textContent;b.textContent='انسخ ✓';setTimeout(()=>b.textContent=o,1500);$('pdfMsg').textContent='انسخ '+rows.length+' طلب — فيك تلصقهن بواتساب'}
+  catch(e){$('pdfMsg').textContent='ما زبط النسخ، جرّب مرة تانية'}
+});
+$('pdfBtns').hidden=false;
+$('bkOut').onclick=()=>{saveFile('shahn-backup-'+new Date().toISOString().slice(0,10)+'.json',new Blob([JSON.stringify(orders,null,1)],{type:'application/json'}));$('pdfMsg').textContent='انحفظت النسخة الاحتياطية ✓'};
+$('bkIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v))throw 0;
+  const ids=new Set(orders.map(o=>o.id));let n=0;v.forEach(o=>{if(o&&typeof o==='object'&&o.id&&!ids.has(String(o.id))){orders.push({...o,id:String(o.id)});n++}});persist();render();$('pdfMsg').textContent='انضاف '+n+' طلب من النسخة الاحتياطية'}
+  catch(x){$('pdfMsg').textContent='الملف مو نسخة احتياطية صحيحة'}e.target.value=''};
+
+try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(v))orders=v}catch(e){note('ما قدرنا نقرأ البيانات المحفوظة')}
+loaded=true;render();
+}
+</script>
+</body>
+</html>
