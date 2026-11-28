@@ -84,6 +84,8 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px soli
 .o .num b{font:700 15px "IBM Plex Sans Arabic",sans-serif;display:block}
 .o .act{grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap;align-items:center;border-top:1px dashed var(--line);padding-top:4px;margin-top:2px}
 .o .act button{font:inherit;font-size:12px;min-height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.o .act a{display:inline-flex;align-items:center;font-size:12px;font-weight:700;min-height:28px;padding:0 10px;border-radius:6px;text-decoration:none;color:#fff}
+.o .act a.wa{background:#1fa855}.o .act a.call{background:var(--ahmad);color:var(--on)}
 .o .act button.sure{background:var(--red);color:#fff;border-color:var(--red)}
 .tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;background:var(--c,var(--mute));color:var(--on)}
 .tag.done{--c:var(--ok)}.tag.new{--c:var(--red)}
@@ -115,7 +117,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px soli
     <div class="grid">
       <div class="f wide"><label for="codeIn">الرمز</label><input id="codeIn" dir="ltr" style="text-align:right;font:600 18px 'IBM Plex Mono',monospace" placeholder="اكتب الرمز"></div>
       <div class="f"><label for="cust">اسم الزبون</label><input id="cust" placeholder="مثلاً: أبو محمد"></div>
-      <div class="f"><label for="phone">رقم الهاتف (اختياري)</label><input id="phone" inputmode="tel" dir="ltr"></div>
+      <div class="f"><label for="phone">رقم الهاتف (اختياري) — مع رمز البلد أفضل</label><input id="phone" inputmode="tel" dir="ltr"></div>
       <div class="f"><label for="weight">الوزن</label><div class="unit"><input id="weight" inputmode="decimal" placeholder="0"><span>كغ</span></div></div>
       <div class="f"><label for="price">السعر</label><div class="unit"><input id="price" inputmode="decimal" placeholder="0"><span>€</span></div></div>
       <div class="f wide"><label>طريقة الدفع</label><div class="who pay" id="payBtns" role="group" aria-label="طريقة الدفع"><button type="button" data-pay="sy" aria-pressed="false">دفع بسوريا</button><button type="button" data-pay="de" aria-pressed="false">تحويل تم</button><button type="button" data-pay="dn" aria-pressed="false">تحويل لم يتم</button><button type="button" data-pay="cash" aria-pressed="false">كاش</button></div></div>
@@ -186,6 +188,10 @@ const KEY='shahn_orders_v1';
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(orders))}catch(e){note('ما انحفظت البيانات على الجهاز!')}}
 function saveFile(name,blob){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 const PAY={sy:'دفع بسوريا',de:'تحويل تم',dn:'تحويل لم يتم',cash:'كاش'};const payName=k=>PAY[k]||'—';
+function intl(ph){let d=String(ph||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[^\d+]/g,'');
+  if(d.startsWith('+'))d=d.slice(1);else if(d.startsWith('00'))d=d.slice(2);else if(d.startsWith('09'))d='963'+d.slice(1);else if(d.startsWith('0'))d='49'+d.slice(1);
+  d=d.replace(/\D/g,'');return d.length>=8?d:''}
+function waMsg(o){return `مرحبا${o.customer?' '+o.customer:''}، تفاصيل طلبك:\nالرمز: ${o.code}\nالمحتوى: ${o.content||'-'}${o.boxes?'\nعدد الكراتين: '+o.boxes:''}\nالوزن: ${fmt(o.weight,2)} كغ\nالسعر: ${fmt(o.price)} €`}
 const P={ahmad:{name:'أحمد',pre:'A'},ismail:{name:'إسماعيل',pre:'I'}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -213,7 +219,7 @@ function render(){
     <div class="num"><b>${esc(fmt(o.price))} €</b><span class="m">${esc(fmt(o.weight,2))} كغ</span></div>
     <div class="act"><span class="tag" style="--c:var(--${o.partner==='ismail'?'ismail':'ahmad'})">${esc(P[o.partner]?.name||'')}</span><span class="tag" style="--c:var(--${PAY[o.pay]?o.pay:'mute'})">${esc(payName(o.pay))}</span><span class="tag ${o.shipped?'done':'new'}">${o.shipped?'تم الشحن':'لم يُشحن'}</span>
     ${canWrite?`<button data-a="ship" data-id="${esc(o.id)}">${o.shipped?'إرجاع لـ لم يُشحن':'تم الشحن ✓'}</button><button data-a="edit" data-id="${esc(o.id)}">تعديل</button><button data-a="del" data-id="${esc(o.id)}">حذف</button>`:''}
-    <button data-a="copy" data-id="${esc(o.id)}">نسخ التفاصيل</button></div></div>`).join('')
+    <button data-a="copy" data-id="${esc(o.id)}">نسخ التفاصيل</button>${intl(o.phone)?`<a class="wa" href="https://wa.me/${intl(o.phone)}?text=${encodeURIComponent(waMsg(o))}" target="_blank" rel="noopener">واتساب</a><a class="call" href="tel:+${intl(o.phone)}">اتصال</a>`:''}</div></div>`).join('')
   :`<div class="empty">${orders.length?'ما في نتائج للبحث':'لسا ما في طلبات — أضف أول طلب من فوق'}</div>`;
 }
 
