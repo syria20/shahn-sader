@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="شحن داود">
+<meta name="theme-color" content="#1f6feb">
+<title>شركة داود للشحن الدولي</title>
+<meta name="claude:search" content="A small Arabic bookkeeping app for shipping invoices from GLS and international DHL and the payments a company sends against them. You log each invoice with date, trip number, parcel count and amount, log incoming payments, and see the outstanding balance by month and by carrier. Mobile-first, right-to-left, with tabs at the bottom and a backup copy/paste.">
+<style>
+  :root{
+    --bg:#f4f5f7;--card:#fff;--text:#1d2230;--muted:#6b7280;--line:#e5e7eb;
+    --accent:#1f6feb;--gls:#0a3d91;--dhl:#d40511;--dhlbg:#ffcc00;--ok:#15803d;--warn:#b45309;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#0f1115;--card:#191c23;--text:#e8eaf0;--muted:#9aa1ad;--line:#2a2f3a;--accent:#4c8dff}
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,"SF Arabic","Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);
+       padding:env(safe-area-inset-top) 0 calc(80px + env(safe-area-inset-bottom))}
+  header{padding:18px 16px 8px}
+  h1{font-size:22px;margin:0}
+  .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .wrap{max-width:640px;margin:0 auto;padding:0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+  .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .stat .l{font-size:12px;color:var(--muted)}
+  .stat .v{font-size:18px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+  .due{color:var(--warn)} .paid{color:var(--ok)}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input,select,textarea{width:100%;font:inherit;font-size:16px;padding:11px;border-radius:10px;border:1px solid var(--line);
+       background:var(--bg);color:var(--text)}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font:inherit;font-size:16px;font-weight:600;
+       background:var(--accent);color:#fff;margin-top:14px;cursor:pointer}
+  .btn.sec{background:transparent;color:var(--accent);border:1px solid var(--line)}
+  .btn.danger{background:transparent;color:var(--dhl);border:1px solid var(--line)}
+  .seg{display:flex;gap:8px}
+  .seg button{flex:1;padding:11px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+  .seg button.on.gls{border-color:var(--gls);background:var(--gls);color:#fff}
+  .seg button.on.exp{border-color:#6d28d9;background:#6d28d9;color:#fff}
+  .tag.exp{background:#ede9fe;color:#6d28d9}
+  .seg button.on.dhl{border-color:var(--dhl);background:var(--dhlbg);color:var(--dhl)}
+  .item{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:0}
+  .tag{font-size:11px;font-weight:800;padding:4px 7px;border-radius:6px;min-width:42px;text-align:center;white-space:nowrap}
+  .tag.gls{background:var(--gls);color:#fff}.tag.dhl{background:var(--dhlbg);color:var(--dhl)}
+  .tag.pay{background:#dcfce7;color:var(--ok)}
+  .item .mid{flex:1;min-width:0}
+  .item .t{font-weight:600}
+  .item .s{font-size:12px;color:var(--muted)}
+  .item .amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .item button{background:none;border:0;color:var(--muted);font-size:18px;padding:4px 6px;cursor:pointer}
+  .empty{color:var(--muted);text-align:center;padding:20px 0;font-size:14px}
+  nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;
+      padding-bottom:env(safe-area-inset-bottom);z-index:5}
+  nav button{flex:1;min-width:0;background:none;border:0;padding:10px 0 12px;font:inherit;font-size:12px;color:var(--muted);cursor:pointer}
+  nav button .i{font-size:20px;display:block}
+  nav button.on{color:var(--accent);font-weight:700}
+  .page{display:none}.page.on{display:block}
+  .filter{display:flex;gap:8px;align-items:center}
+  .filter select{flex:1}
+  .note{font-size:12px;color:var(--muted);line-height:1.6}
+  .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:20px;
+         font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+  .toast.on{opacity:.92}
+  details.at{border-bottom:1px solid var(--line);padding:10px 0}
+  details.at:last-child{border-bottom:0}
+  details.at summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer}
+  details.at summary::-webkit-details-marker{display:none}
+  details.at .box{background:var(--bg);border-radius:10px;padding:4px 10px;margin-top:10px}
+  details.at .sm{display:flex;gap:8px;margin-top:10px}
+  details.at .sm .btn{margin-top:0;padding:10px;font-size:14px}
+  .tb{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);font:inherit;font-size:12px;padding:5px 8px;cursor:pointer;white-space:nowrap}
+  #rep{position:absolute;left:-10000px;top:0;width:794px;background:#fff;color:#111;padding:48px 44px;font-family:-apple-system,"SF Arabic","Segoe UI",Tahoma,sans-serif;direction:rtl}
+  #rep:empty{display:none}
+  #rep h2{margin:0 0 4px;font-size:26px}
+  #rep .m{color:#555;font-size:14px;margin-bottom:22px}
+  #rep table{width:100%;border-collapse:collapse;font-size:14px}
+  #rep th{background:#f1f3f6;text-align:right;padding:9px 8px;border-bottom:2px solid #d5d9e0}
+  #rep td{padding:9px 8px;border-bottom:1px solid #e5e7eb}
+  #rep .n{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #rep .tot{display:flex;gap:12px;margin-top:22px}
+  #rep .tot div{flex:1;border:1px solid #d5d9e0;border-radius:10px;padding:12px}
+  #rep .tot b{display:block;font-size:20px;margin-top:4px}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>شركة داود للشحن الدولي</h1>
+  <div class="sub">مستحقات الشحن · GLS و DHL خارجي والمصاريف</div>
+</header>
+
+<main class="wrap">
+  <!-- الملخص -->
+  <section class="page on" id="p-sum">
+    <div class="filter card" style="padding:10px">
+      <span style="font-size:13px;color:var(--muted)">الفترة</span>
+      <select id="month"></select>
+    </div>
+    <div class="card">
+      <div class="note">الباقي على الشركة</div>
+      <div class="big due" id="s-due">0,00 €</div>
+      <div class="note" id="s-due-note"></div>
+    </div>
+    <div class="row">
+      <div class="stat"><div class="l">مجموع الفواتير</div><div class="v" id="s-inv">0</div></div>
+      <div class="stat"><div class="l">المدفوع</div><div class="v paid" id="s-paid">0</div></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:6px">حسب الشركة</div>
+      <div class="item"><span class="tag gls">GLS</span><div class="mid"><div class="s" id="s-gls-n"></div></div><div class="amt" id="s-gls">0</div></div>
+      <div class="item"><span class="tag dhl">DHL خارجي</span><div class="mid"><div class="s" id="s-dhl-n"></div></div><div class="amt" id="s-dhl">0</div></div>
+      <div class="item"><span class="tag exp">مصاريف</span><div class="mid"><div class="s" id="s-exp-n"></div></div><div class="amt" id="s-exp">0</div></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:4px">المستحقات حسب رقم الرحلة</div>
+      <div id="trips"></div>
+    </div>
+    <div class="card" id="pdf-card">
+      <div style="font-weight:700">تقرير PDF</div>
+      <label>التقرير عن</label>
+      <select id="pdf-kind">
+        <option value="trip">رحلة معيّنة</option>
+        <option value="GLS">كل فواتير GLS</option>
+        <option value="DHL">كل فواتير DHL خارجي</option>
+        <option value="EXP">كل المصاريف</option>
+      </select>
+      <div id="pdf-trip-wrap"><label>رقم الرحلة</label><select id="pdf-trip"></select></div>
+      <p class="note" id="pdf-hint">التقرير بيلتزم بالفترة المختارة فوق.</p>
+      <button class="btn" id="pdf-go">تنزيل PDF</button>
+    </div>
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:4px">آخر الحركات</div>
+      <div id="recent"></div>
+    </div>
+  </section>
+
+  <!-- فاتورة -->
+  <section class="page" id="p-inv">
+    <div class="card">
+      <div style="font-weight:700" id="inv-title">فاتورة شحن جديدة</div>
+      <label>النوع</label>
+      <div class="seg">
+        <button type="button" class="gls on" data-c="GLS">GLS</button>
+        <button type="button" class="dhl" data-c="DHL">DHL خارجي</button>
+        <button type="button" class="exp" data-c="EXP">مصاريف</button>
+      </div>
+      <div class="row">
+        <div><label>التاريخ</label><input type="date" id="inv-date"></div>
+        <div><label>رقم الرحلة</label><input type="text" id="inv-trip" placeholder="مثلاً 12"></div>
+      </div>
+      <div class="row">
+        <div><label>عدد الطرود</label><input type="number" id="inv-n" inputmode="numeric" min="1" placeholder="1"></div>
+        <div><label>المبلغ (€)</label><input type="text" id="inv-amt" inputmode="decimal" placeholder="0,00"></div>
+      </div>
+      <label>ملاحظة (اختياري)</label>
+      <input type="text" id="inv-note" placeholder="مثلاً رقم الفاتورة">
+      <button class="btn" id="inv-save">حفظ الفاتورة</button>
+      <button class="btn sec" id="inv-cancel" style="display:none">إلغاء التعديل</button>
+    </div>
+    <div class="card">
+      <div style="font-weight:700">كل الفواتير</div>
+      <div id="inv-list"></div>
+    </div>
+  </section>
+
+  <!-- دفعة -->
+  <section class="page" id="p-pay">
+    <div class="card">
+      <div style="font-weight:700" id="pay-title">دفعة جديدة من الشركة</div>
+      <div class="row">
+        <div><label>التاريخ</label><input type="date" id="pay-date"></div>
+        <div><label>رقم الرحلة</label><input type="text" id="pay-trip" placeholder="اختياري"></div>
+      </div>
+      <label>المبلغ (€)</label>
+      <input type="text" id="pay-amt" inputmode="decimal" placeholder="0,00">
+      <label>ملاحظة (اختياري)</label>
+      <input type="text" id="pay-note" placeholder="مثلاً تحويل بنكي">
+      <button class="btn" id="pay-save">حفظ الدفعة</button>
+      <button class="btn sec" id="pay-cancel" style="display:none">إلغاء التعديل</button>
+    </div>
+    <div class="card">
+      <div style="font-weight:700">كل الدفعات</div>
+      <div id="pay-list"></div>
+    </div>
+  </section>
+
+  <!-- الأرشيف -->
+  <section class="page" id="p-arc">
+    <div class="card">
+      <div style="font-weight:700">الرحلات المؤرشفة</div>
+      <p class="note">لما تسجل دفعة لرحلة جديدة، الرحلات اللي قبلها بتنتقل لهون بكل تفاصيلها.</p>
+      <div id="arc-trips"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:700">أرشيف التقارير</div>
+      <p class="note">كل تقرير PDF بتطلعه بينحفظ هون بنفس أرقامه وقت ما طلعته، وفيك تنزّله مرة تانية بأي وقت.</p>
+      <div id="arc-list"></div>
+    </div>
+  </section>
+
+  <!-- الإعدادات -->
+  <section class="page" id="p-set">
+    <div class="card">
+      <div style="font-weight:700">نسخة احتياطية</div>
+      <p class="note">البيانات محفوظة على هاد الجهاز وبهاد المتصفح بس. اعمل نسخة احتياطية كل فترة، وفيك ترجعها على جهاز تاني (مثلاً من الآيفون للآيباد).</p>
+      <button class="btn" id="b-export">نسخ النسخة الاحتياطية</button>
+      <button class="btn sec" id="b-csv">نسخ جدول للإكسل</button>
+      <label>لاسترجاع نسخة: الصقها هون</label>
+      <textarea id="t-import" rows="4" placeholder="الصق النسخة الاحتياطية هون"></textarea>
+      <button class="btn sec" id="b-import">استرجاع من النص</button>
+      <button class="btn sec" id="b-file">أو اختار ملف نسخة</button>
+      <input type="file" id="f-import" accept=".json,.txt,application/json,text/plain" style="display:none">
+    </div>
+    <div class="card">
+      <button class="btn danger" id="b-clear">حذف كل البيانات</button>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="on" data-p="p-sum"><span class="i">📊</span>الملخص</button>
+  <button data-p="p-inv"><span class="i">📦</span>فواتير الشحن</button>
+  <button data-p="p-pay"><span class="i">💶</span>الدفعات</button>
+  <button data-p="p-arc"><span class="i">🗂️</span>الأرشيف</button>
+  <button data-p="p-set"><span class="i">⚙️</span>إعدادات</button>
+</nav>
+<div class="toast" id="toast"></div>
+<button class="btn" id="share-now" style="display:none;position:fixed;bottom:90px;left:16px;right:16px;width:auto;z-index:8;box-shadow:0 6px 20px rgba(0,0,0,.25)">📤 الملف جاهز – اكبس هون لتشاركه</button>
+<div id="rep" aria-hidden="true"></div>
+
+<script>
+(function(){
+  const KEY = 'mustahaqat-v1';
+  let mem = {inv:[], pay:[], arc:[]};
+  function load(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); mem = {inv:d.inv||[], pay:d.pay||[], arc:d.arc||[]}; } }catch(e){} }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(mem)); }catch(e){ toast('تعذّر الحفظ على الجهاز'); } }
+  const nt = t => String(t||'').trim().replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).replace(/[\u06F0-\u06F9]/g,d=>d.charCodeAt(0)-0x6F0);
+  load();
+  mem.inv.forEach(x=>{ if(x.trip) x.trip=nt(x.trip); }); mem.pay.forEach(x=>{ if(x.trip) x.trip=nt(x.trip); });
+
+  const $ = id => document.getElementById(id);
+  const fmt = n => (Math.round(n*100)/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €';
+  const parseAmt = s => { s = String(s||'').trim().replace(/\s/g,''); if(s.includes(',')) s = s.replace(/\./g,'').replace(',','.'); const n = parseFloat(s); return isNaN(n)?null:n; };
+  const today = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+  const dShow = s => { const [y,m,d]=s.split('-'); return d+'.'+m+'.'+y; };
+  const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const esc = s => String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),1800); }
+
+  // التنقل
+  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+    document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p));
+    window.scrollTo(0,0); render();
+  });
+
+  // اختيار الشركة
+  let carrier = 'GLS';
+  document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setCarrier(b.dataset.c));
+  function setCarrier(c){ carrier=c; document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x.dataset.c===c));
+    $('inv-n').placeholder=c==='EXP'?'اختياري':'1'; $('inv-note').placeholder=c==='EXP'?'شو المصروف؟ مثلاً كراتين، بنزين':'مثلاً رقم الفاتورة'; }
+
+  // الفواتير
+  let editInv = null;
+  function resetInv(){ editInv=null; $('inv-date').value=today(); $('inv-n').value=''; $('inv-trip').value=''; $('inv-amt').value=''; $('inv-note').value='';
+    $('inv-title').textContent='فاتورة شحن جديدة'; $('inv-save').textContent='حفظ الفاتورة'; $('inv-cancel').style.display='none'; }
+  $('inv-save').onclick=()=>{
+    const amt=parseAmt($('inv-amt').value), n=carrier==='EXP'?parseInt($('inv-n').value||'0',10):parseInt($('inv-n').value||'1',10), date=$('inv-date').value;
+    if(!date) return toast('اختار التاريخ');
+    if(amt===null||amt<=0) return toast('اكتب المبلغ');
+    if(!(n>0)&&carrier!=='EXP') return toast('عدد الطرود غلط');
+    const rec={id:editInv||uid(), date, carrier, trip:nt($('inv-trip').value), n, amt, note:$('inv-note').value.trim()};
+    if(editInv){ mem.inv=mem.inv.map(x=>x.id===editInv?rec:x); toast('تم التعديل'); } else { mem.inv.push(rec); toast('تم حفظ الفاتورة'); }
+    save(); resetInv(); render();
+  };
+  $('inv-cancel').onclick=()=>{resetInv();render();};
+
+  // الدفعات
+  let editPay = null;
+  function resetPay(){ editPay=null; $('pay-date').value=today(); $('pay-trip').value=''; $('pay-amt').value=''; $('pay-note').value='';
+    $('pay-title').textContent='دفعة جديدة من الشركة'; $('pay-save').textContent='حفظ الدفعة'; $('pay-cancel').style.display='none'; }
+  $('pay-save').onclick=()=>{
+    const amt=parseAmt($('pay-amt').value), date=$('pay-date').value;
+    if(!date) return toast('اختار التاريخ');
+    if(amt===null||amt<=0) return toast('اكتب المبلغ');
+    const rec={id:editPay||uid(), date, trip:nt($('pay-trip').value), amt, note:$('pay-note').value.trim()};
+    if(editPay){ mem.pay=mem.pay.map(x=>x.id===editPay?rec:x); toast('تم التعديل'); } else { mem.pay.push(rec);
+      const N=parseFloat(rec.trip), old=isNaN(N)?[]:activeTrips().filter(t=>!isNaN(parseFloat(t))&&parseFloat(t)<N);
+      old.forEach(t=>archiveTrip(t,true));
+      toast(old.length?'تم حفظ الدفعة · '+old.map(t=>'رحلة '+t).join('، ')+' انتقلت للأرشيف':'تم حفظ الدفعة'); }
+    save(); resetPay(); render();
+  };
+  $('pay-cancel').onclick=()=>{resetPay();render();};
+
+  // تعديل وحذف
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-act]'); if(!b) return;
+    const {act,kind,id}=b.dataset;
+    if(act==='del'){
+      if(!confirmDel(b)) return;
+      mem[kind]=mem[kind].filter(x=>x.id!==id); save(); render(); toast('تم الحذف');
+    } else if(act==='edit'){
+      const r=mem[kind].find(x=>x.id===id); if(!r) return;
+      if(kind==='inv'){ editInv=id; setCarrier(r.carrier); $('inv-date').value=r.date; $('inv-n').value=r.n; $('inv-trip').value=r.trip||''; $('inv-amt').value=String(r.amt).replace('.',','); $('inv-note').value=r.note||'';
+        $('inv-title').textContent='تعديل فاتورة'; $('inv-save').textContent='حفظ التعديل'; $('inv-cancel').style.display='block'; }
+      else { editPay=id; $('pay-date').value=r.date; $('pay-trip').value=r.trip||''; $('pay-amt').value=String(r.amt).replace('.',','); $('pay-note').value=r.note||'';
+        $('pay-title').textContent='تعديل دفعة'; $('pay-save').textContent='حفظ التعديل'; $('pay-cancel').style.display='block'; }
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+  });
+  // تأكيد الحذف بضغطتين بدل نافذة منبثقة
+  function confirmDel(b){
+    if(b.dataset.armed){ return true; }
+    b.dataset.armed='1'; b.textContent='✓'; b.style.color='var(--dhl)'; toast('اضغط مرة تانية للحذف');
+    setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.textContent='🗑'; b.style.color=''; } },2500);
+    return false;
+  }
+
+  // الفلترة حسب الشهر
+  const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function fillMonths(){
+    const sel=$('month'), cur=sel.value||'all';
+    const ms=new Set([...mem.inv,...mem.pay].map(x=>x.date.slice(0,7)));
+    const list=[...ms].sort().reverse();
+    sel.innerHTML='<option value="all">كل الفترات</option>'+list.map(m=>{const [y,mo]=m.split('-');return `<option value="${m}">${monthNames[+mo-1]} ${y}</option>`}).join('');
+    sel.value=[...sel.options].some(o=>o.value===cur)?cur:'all';
+  }
+  $('month').onchange=()=>render();
+
+  const cName=c=>c==='DHL'?'DHL خارجي':c==='EXP'?'مصاريف':c;
+  const byDate=(a,b)=>b.date.localeCompare(a.date);
+  function invRow(r){ return `<div class="item"><span class="tag ${r.carrier.toLowerCase()}">${cName(r.carrier)}</span>
+    <div class="mid"><div class="t">${r.carrier==='EXP'?esc(r.note||'مصروف'):(r.trip?'رحلة '+esc(r.trip)+' · ':'')+r.n+' '+(r.n==1?'طرد':'طرود')}</div><div class="s">${dShow(r.date)}${r.carrier==='EXP'?(r.trip?' · رحلة '+esc(r.trip):''):(r.note?' · '+esc(r.note):'')}</div></div>
+    <div class="amt">${fmt(r.amt)}</div>
+    <button data-act="edit" data-kind="inv" data-id="${r.id}">✏️</button><button data-act="del" data-kind="inv" data-id="${r.id}">🗑</button></div>`; }
+  function payRow(r){ return `<div class="item"><span class="tag pay">دفعة</span>
+    <div class="mid"><div class="t paid">${fmt(r.amt)}</div><div class="s">${dShow(r.date)}${r.trip?' · رحلة '+esc(r.trip):''}${r.note?' · '+esc(r.note):''}</div></div>
+    <button data-act="edit" data-kind="pay" data-id="${r.id}">✏️</button><button data-act="del" data-kind="pay" data-id="${r.id}">🗑</button></div>`; }
+
+  // رصيد كل رحلة مع المرحّل من الرحلات اللي قبلها
+  function tripBal(t){
+    const num=x=>parseFloat(x);
+    const all=[...new Set([...mem.inv,...mem.pay].map(x=>x.trip).filter(x=>x&&!isNaN(num(x))))].sort((a,b)=>num(a)-num(b));
+    const own=k=>{ const iv=mem.inv.filter(x=>x.trip===k), py=mem.pay.filter(x=>x.trip===k);
+      return {inv:iv.reduce((s,x)=>s+x.amt,0), pay:py.reduce((s,x)=>s+x.amt,0), n:iv.reduce((s,x)=>s+x.n,0)}; };
+    const o=own(t); let carry=0, prev=null;
+    if(!isNaN(num(t))) all.filter(k=>num(k)<num(t)).forEach(k=>{ const b=own(k); carry+=b.inv-b.pay; prev=k; });
+    if(Math.abs(carry)<0.005) carry=0;
+    return {...o, carry, prev, rem:o.inv-o.pay+carry};
+  }
+  function carryLine(b){
+    if(!b.carry||!b.prev) return '';
+    return b.carry>0 ? 'عليهم '+fmt(b.carry)+' من الرحلة '+b.prev : 'لهم '+fmt(-b.carry)+' من الرحلة '+b.prev;
+  }
+  function activeTrips(){ return [...new Set([...mem.inv,...mem.pay].filter(x=>!x.arch&&x.trip).map(x=>x.trip))]; }
+  function archiveTrip(t,on){ [...mem.inv,...mem.pay].forEach(x=>{ if(x.trip===t){ if(on) x.arch=1; else delete x.arch; } }); }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-trip-act]'); if(!b) return;
+    const t=b.dataset.t, a=b.dataset.tripAct;
+    if(a==='arch'){ archiveTrip(t,true); save(); render(); toast('رحلة '+t+' انتقلت للأرشيف'); }
+    if(a==='back'){ archiveTrip(t,false); save(); render(); toast('رحلة '+t+' رجعت للرحلات الحالية'); }
+    if(a==='pdf'){ const r=tripReport(t); mem.arc.unshift(r); save(); render(); makePdf(r,b,'PDF'); }
+  });
+  function tripReport(t){
+    const now=new Date();
+    return {id:uid(), title:'تقرير رحلة '+t, period:'كل الفترات', fname:'رحلة-'+t, created:now.getDate()+'.'+(now.getMonth()+1)+'.'+now.getFullYear(),
+      list:mem.inv.filter(x=>x.trip===t).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>({...x})),
+      pays:mem.pay.filter(x=>x.trip===t).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>({...x})), carry:tripBal(t).carry, prev:tripBal(t).prev};
+  }
+  function arcTrips(){
+    const ts=[...new Set([...mem.inv,...mem.pay].filter(x=>x.arch&&x.trip).map(x=>x.trip))].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
+    if(!ts.length) return '<div class="empty">لسا ما في رحلات مؤرشفة</div>';
+    return ts.map(t=>{
+      const iv=mem.inv.filter(x=>x.trip===t).sort((a,b)=>a.date.localeCompare(b.date)), py=mem.pay.filter(x=>x.trip===t).sort((a,b)=>a.date.localeCompare(b.date));
+      const B=tripBal(t), ti=B.inv, tp=B.pay, r=B.rem, n=B.n, cl=carryLine(B);
+      const row=(tag,cls,main,sub,amt)=>`<div class="item"><span class="tag ${cls}">${tag}</span><div class="mid"><div class="t">${main}</div><div class="s">${sub}</div></div><div class="amt">${amt}</div></div>`;
+      return `<details class="at"><summary><span class="tag gls" style="background:var(--accent)">${esc(t)}</span>
+        <div class="mid" style="flex:1"><div class="t">رحلة ${esc(t)}</div><div class="s">${iv.length} فاتورة · ${n} طرد · فواتير ${fmt(ti)} · مدفوع ${fmt(tp)}</div></div>
+        <div class="amt ${r>0.004?'due':'paid'}">${r>0.004?fmt(r):(r<-0.004?'+'+fmt(-r):'✓')}</div></summary>
+        <div class="box">
+          ${iv.map(x=>row(cName(x.carrier),x.carrier.toLowerCase(),x.carrier==='EXP'?esc(x.note||'مصروف'):x.n+' '+(x.n==1?'طرد':'طرود'),dShow(x.date)+(x.carrier!=='EXP'&&x.note?' · '+esc(x.note):''),fmt(x.amt))).join('')}
+          ${py.map(x=>row('دفعة','pay','<span class="paid">'+fmt(x.amt)+'</span>',dShow(x.date)+(x.note?' · '+esc(x.note):''),'')).join('')}
+          ${cl?`<div class="item"><span class="tag gls" style="background:var(--accent)">${B.carry>0?'+':'−'}</span><div class="mid"><div class="t" style="font-size:14px">${cl}</div></div><div class="amt">${fmt(Math.abs(B.carry))}</div></div>`:''}
+          <div class="item"><div class="mid"><div class="t">${r<-0.004?'لهم':'الباقي عليهم'}</div></div><div class="amt ${r>0.004?'due':'paid'}">${Math.abs(r)<0.005?'0,00 € ✓':fmt(Math.abs(r))}</div></div>
+        </div>
+        <div class="sm"><button class="btn" data-trip-act="pdf" data-t="${esc(t)}">PDF</button><button class="btn sec" data-trip-act="back" data-t="${esc(t)}">رجّعها للحالية</button></div>
+      </details>`;}).join('');
+  }
+  function render(){
+    fillMonths(); fillTrips();
+    const m=$('month').value;
+    const inP = x => m==='all' || x.date.startsWith(m);
+    const inv=mem.inv.filter(x=>!x.arch&&inP(x)), pay=mem.pay.filter(x=>!x.arch&&inP(x));
+    const sum=a=>a.reduce((s,x)=>s+x.amt,0);
+    const tInv=sum(inv), tPay=sum(pay);
+    const g=inv.filter(x=>x.carrier==='GLS'), d=inv.filter(x=>x.carrier==='DHL'), ex=inv.filter(x=>x.carrier==='EXP');
+    const pc=a=>a.reduce((s,x)=>s+x.n,0);
+    const ad0=[...mem.inv.filter(x=>x.arch&&inP(x)).map(x=>x.amt),...mem.pay.filter(x=>x.arch&&inP(x)).map(x=>-x.amt)].reduce((a,b)=>a+b,0), ad=Math.abs(ad0)<0.005?0:ad0, due=tInv-tPay+ad;
+    $('s-due-note').textContent = (ad?(ad>0?'منها عليهم '+fmt(ad)+' من رحلات الأرشيف. ':'لهم '+fmt(-ad)+' من رحلات الأرشيف. '):'')+(due>0.004 ? '' : (due<-0.004 ? 'هالمبلغ لهم (دافعين زيادة)' : 'كل شي مدفوع ✓'));
+    $('s-due').textContent=fmt(Math.abs(due));
+    $('s-due').className='big '+(due>0.004?'due':'paid');
+    document.querySelector('#p-sum .card .note').textContent = due<-0.004 ? 'لهم' : 'الباقي على الشركة';
+    $('s-inv').textContent=fmt(tInv); $('s-paid').textContent=fmt(tPay);
+    $('s-gls').textContent=fmt(sum(g)); $('s-dhl').textContent=fmt(sum(d));
+    $('s-gls-n').textContent=g.length+' فاتورة · '+pc(g)+' طرد';
+    $('s-dhl-n').textContent=d.length+' فاتورة · '+pc(d)+' طرد';
+    $('s-exp').textContent=fmt(sum(ex)); $('s-exp-n').textContent=ex.length+' بند';
+    const tm={};
+    inv.forEach(x=>{ const k=x.trip||''; (tm[k]=tm[k]||{inv:0,pay:0,n:0}).inv+=x.amt; tm[k].n+=x.n; });
+    pay.forEach(x=>{ const k=x.trip||''; (tm[k]=tm[k]||{inv:0,pay:0,n:0}).pay+=x.amt; });
+    const tk=Object.keys(tm).sort((a,b)=>a===''?1:b===''?-1:b.localeCompare(a,undefined,{numeric:true}));
+    $('trips').innerHTML=tk.length?tk.map(k=>{const t=tm[k], b=k?tripBal(k):null, r=b?b.rem:t.inv-t.pay, cl=b?carryLine(b):'';
+      return `<div class="item"><span class="tag gls" style="background:var(--accent)">${k?esc(k):'—'}</span>
+        <div class="mid"><div class="t">${k?'رحلة '+esc(k):'بدون رقم رحلة'}</div><div class="s">فواتير ${fmt(t.inv)} · مدفوع ${fmt(t.pay)} · ${t.n} طرد</div>${cl?`<div class="s" style="color:var(--accent)">${cl}</div>`:''}</div>
+        <div class="amt ${r>0.004?'due':'paid'}">${r>0.004?fmt(r):(r<-0.004?'+'+fmt(-r):'✓')}</div>${k?`<button class="tb" data-trip-act="arch" data-t="${esc(k)}">أرشفة</button>`:''}</div>`;}).join(''):'<div class="empty">ما في رحلات حالية</div>';
+    const recent=[...inv.map(x=>({...x,k:'inv'})),...pay.map(x=>({...x,k:'pay'}))].sort(byDate).slice(0,6);
+    $('recent').innerHTML=recent.length?recent.map(x=>x.k==='inv'?invRow(x):payRow(x)).join(''):'<div class="empty">لسا ما في حركات. ضيف أول فاتورة من تحت 📦</div>';
+    $('inv-list').innerHTML=mem.inv.some(x=>!x.arch)?mem.inv.filter(x=>!x.arch).sort(byDate).map(invRow).join(''):'<div class="empty">ما في فواتير</div>';
+    $('arc-trips').innerHTML=arcTrips();
+    $('arc-list').innerHTML=mem.arc.length?mem.arc.map(arcRow).join(''):'<div class="empty">لسا ما طلعت أي تقرير</div>';
+    $('pay-list').innerHTML=mem.pay.some(x=>!x.arch)?mem.pay.filter(x=>!x.arch).sort(byDate).map(payRow).join(''):'<div class="empty">ما في دفعات</div>';
+  }
+
+  // تقارير PDF
+  let dl=null;
+  try{ window.claude && claude.use('downloads').then(d=>{dl=d;}).catch(()=>{}); }catch(e){}
+  function fillTrips(){
+    const sel=$('pdf-trip'), cur=sel.value;
+    const trips=activeTrips().sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).reverse();
+    sel.innerHTML=trips.length?trips.map(t=>`<option value="${esc(t)}">رحلة ${esc(t)}</option>`).join(''):'<option value="">ما في أرقام رحلات</option>';
+    if(trips.includes(cur)) sel.value=cur;
+    const k=$('pdf-kind').value;
+    $('pdf-trip-wrap').style.display=k==='trip'?'block':'none';
+    $('pdf-hint').textContent=k==='trip'?'تقرير الرحلة بيشمل كل فواتيرها بغض النظر عن الفترة.':'التقرير بيلتزم بالفترة المختارة فوق.';
+  }
+  $('pdf-kind').onchange=fillTrips;
+  function loadScript(src){ return new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src=src; sc.onload=ok; sc.onerror=no; document.head.appendChild(sc); }); }
+  async function libs(){
+    if(!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if(!(window.jspdf&&window.jspdf.jsPDF)) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  }
+  $('pdf-go').onclick=async()=>{
+    const k=$('pdf-kind').value, m=$('month').value;
+    let list, title, period, fname, pays=null;
+    if(k==='trip'){
+      const t=$('pdf-trip').value; if(!t) return toast('ما في رحلات حالية');
+      const r=tripReport(t); if(!r.list.length&&!r.pays.length) return toast('ما في شي بهالرحلة');
+      mem.arc.unshift(r); save(); render(); return makePdf(r, $('pdf-go'), 'تنزيل PDF');
+    }
+    if(k==='trip'){
+      const t=$('pdf-trip').value; if(!t) return toast('ما في فواتير فيها رقم رحلة');
+      list=mem.inv.filter(x=>x.trip===t); pays=mem.pay.filter(x=>x.trip===t).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>({...x})); title='تقرير رحلة '+t; period='كل الفترات'; fname='رحلة-'+t;
+    } else {
+      list=mem.inv.filter(x=>x.carrier===k&&(m==='all'||x.date.startsWith(m)));
+      title='تقرير '+cName(k); period=$('month').selectedOptions[0].textContent; fname=(k==='DHL'?'DHL-خارجي':k==='EXP'?'مصاريف':'GLS')+(m==='all'?'':'-'+m);
+    }
+    if(!list.length) return toast('ما في فواتير لهالتقرير');
+    list=[...list].sort((a,b)=>a.date.localeCompare(b.date));
+    const now=new Date();
+    const r={id:uid(), title, period, fname, created:now.getDate()+'.'+(now.getMonth()+1)+'.'+now.getFullYear(), list:list.map(x=>({...x})), pays};
+    mem.arc.unshift(r); save(); render();
+    await makePdf(r, $('pdf-go'), 'تنزيل PDF');
+  };
+  async function makePdf(r, btn, label){
+    const list=r.list, tot=list.reduce((s,x)=>s+x.amt,0), pcs=list.reduce((s,x)=>s+x.n,0);
+    $('rep').innerHTML=`<div style="font-size:15px;font-weight:700;color:#1f6feb;margin-bottom:10px">شركة داود للشحن الدولي</div><h2>${esc(r.title)}</h2>
+      <div class="m">الفترة: ${esc(r.period)} · تاريخ التقرير: ${esc(r.created)}</div>
+      <table><thead><tr><th>#</th><th>التاريخ</th><th>الشركة</th><th>رقم الرحلة</th><th>الطرود</th><th>ملاحظة</th><th class="n">المبلغ</th></tr></thead>
+      <tbody>${list.map((x,i)=>`<tr><td>${i+1}</td><td>${dShow(x.date)}</td><td>${cName(x.carrier)}</td><td>${esc(x.trip||'-')}</td><td>${x.n||"-"}</td><td>${esc(x.note||'')}</td><td class="n">${fmt(x.amt)}</td></tr>`).join('')}</tbody></table>
+      <div class="tot"><div>عدد الفواتير<b>${list.length}</b></div><div>عدد الطرود<b>${pcs}</b></div><div>مجموع الفواتير<b>${fmt(tot)}</b></div></div>
+      ${r.pays?(()=>{ const pd=r.pays.reduce((s,x)=>s+x.amt,0), cy=r.carry||0, rem=tot-pd+cy;
+        return `<h3 style="margin:30px 0 10px;font-size:18px">الدفعات</h3>
+        ${r.pays.length?`<table><thead><tr><th>#</th><th>التاريخ</th><th>ملاحظة</th><th class="n">المبلغ</th></tr></thead>
+        <tbody>${r.pays.map((x,i)=>`<tr><td>${i+1}</td><td>${dShow(x.date)}</td><td>${esc(x.note||'')}</td><td class="n">${fmt(x.amt)}</td></tr>`).join('')}</tbody></table>`:'<div style="color:#555">ما في دفعات مسجلة لهالرحلة</div>'}
+        ${cy&&r.prev?`<div style="margin-top:22px;padding:12px 14px;border-radius:10px;background:#eef4ff;color:#1f3f8f;font-size:15px;font-weight:600">${cy>0?'عليهم '+fmt(cy)+' من الرحلة '+esc(r.prev):'لهم '+fmt(-cy)+' من الرحلة '+esc(r.prev)}</div>`:''}
+        <div class="tot"><div>مجموع الفواتير<b>${fmt(tot)}</b></div>${cy&&r.prev?`<div>${cy>0?'عليهم من الرحلة '+esc(r.prev):'لهم من الرحلة '+esc(r.prev)}<b>${fmt(Math.abs(cy))}</b></div>`:''}<div>المدفوع<b style="color:#15803d">${fmt(pd)}</b></div>
+        <div style="border:2px solid ${rem>0.004?'#b45309':'#15803d'}">${rem<-0.004?'لهم':'الباقي عليهم'}<b style="color:${rem>0.004?'#b45309':'#15803d'}">${Math.abs(rem)<0.005?'0,00 € ✓':fmt(Math.abs(rem))}</b></div></div>`; })():''}`;
+    if(btn){ btn.disabled=true; btn.textContent='عم جهّز الملف…'; }
+    try{
+      await libs();
+      const cv=await html2canvas($('rep'),{scale:2,backgroundColor:'#ffffff'});
+      const pdf=new jspdf.jsPDF({unit:'mm',format:'a4'});
+      const pageH=Math.floor(cv.width*297/210);
+      for(let y=0,p=0;y<cv.height;y+=pageH,p++){
+        const h=Math.min(pageH,cv.height-y), c=document.createElement('canvas');
+        c.width=cv.width; c.height=h; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,h); g.drawImage(cv,0,y,cv.width,h,0,0,cv.width,h);
+        if(p) pdf.addPage();
+        pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',0,0,210,h*210/cv.width);
+      }
+      const blob=pdf.output('blob');
+      const name=r.fname+'.pdf';
+      if(dl){ await dl.save({filename:name, data:blob}); toast('تم تجهيز الملف'); return; }
+      const file=new File([blob],name,{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        try{ await navigator.share({files:[file], title:r.title}); }catch(x){ if(x&&x.name==='AbortError') return; if(x&&x.name==='NotAllowedError'){ shareLater(file,r.title); return; } throw x; }
+        return;
+      }
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000); toast('تم تنزيل الملف');
+    }catch(e){
+      const c=e&&e.code;
+      toast(c==='declined'?'تم الإلغاء':c==='host_unavailable'?'افتح التطبيق بالمتصفح لتنزّل الملف':'صار خطأ، جرّب مرة تانية');
+    }finally{ if(btn){ btn.disabled=false; btn.textContent=label; } $('rep').innerHTML=''; }
+  }
+  function shareLater(file,title){
+    const b=$('share-now'); b.style.display='block';
+    b.onclick=()=>{ b.style.display='none'; navigator.share({files:[file],title}).catch(()=>{}); };
+  }
+  function arcRow(r){
+    const tot=r.list.reduce((s,x)=>s+x.amt,0);
+    return `<div class="item"><span class="tag ${r.list[0]?r.list[0].carrier.toLowerCase():'gls'}">PDF</span>
+      <div class="mid"><div class="t">${esc(r.title)}</div><div class="s">${esc(r.period)} · ${r.list.length} فاتورة · انعمل ${esc(r.created)}</div></div>
+      <div class="amt">${fmt(tot)}</div>
+      <button data-arc="${r.id}" title="تنزيل">⬇️</button><button data-act="del" data-kind="arc" data-id="${r.id}">🗑</button></div>`;
+  }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-arc]'); if(!b) return;
+    const r=mem.arc.find(x=>x.id===b.dataset.arc); if(r) makePdf(r,b,'⬇️');
+  });
+
+  // النسخ الاحتياطي
+  function copyText(text, msg){
+    $('t-import').value=text;
+    try{ navigator.clipboard.writeText(text).then(()=>toast(msg),()=>{ $('t-import').select(); toast('انسخ النص من المربع'); }); }
+    catch(e){ $('t-import').select(); toast('انسخ النص من المربع'); }
+  }
+  function importText(t){
+    try{ const d=JSON.parse(t); if(!Array.isArray(d.inv)||!Array.isArray(d.pay)) throw 0;
+      mem={inv:d.inv,pay:d.pay,arc:d.arc||[]}; mem.inv.forEach(x=>{ if(x.trip) x.trip=nt(x.trip); }); mem.pay.forEach(x=>{ if(x.trip) x.trip=nt(x.trip); }); save(); render(); toast('تم الاسترجاع'); $('t-import').value=''; }catch(x){ toast('النص مو نسخة صحيحة'); }
+  }
+  $('b-export').onclick=()=>copyText(JSON.stringify(mem),'تم النسخ – الصقها بالملاحظات أو واتساب');
+  $('b-import').onclick=()=>importText($('t-import').value.trim());
+  $('b-file').onclick=()=>$('f-import').click();
+  $('f-import').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>importText(rd.result); rd.readAsText(f); e.target.value=''; };
+  $('b-csv').onclick=()=>{
+    const rows=[['النوع','الشركة','التاريخ','رقم الرحلة','عدد الطرود','المبلغ','ملاحظة']];
+    [...mem.inv].sort(byDate).forEach(r=>rows.push(['فاتورة',cName(r.carrier),dShow(r.date),r.trip||'',r.n,String(r.amt).replace('.',','),r.note||'']));
+    [...mem.pay].sort(byDate).forEach(r=>rows.push(['دفعة','',dShow(r.date),r.trip||'','',String(r.amt).replace('.',','),r.note||'']));
+    const tsv=rows.map(r=>r.map(c=>String(c).replace(/[\t\n]/g,' ')).join('\t')).join('\n');
+    copyText(tsv,'تم نسخ الجدول – الصقه بالإكسل');
+  };
+  let clearArmed=false;
+  $('b-clear').onclick=()=>{
+    if(!clearArmed){ clearArmed=true; $('b-clear').textContent='متأكد؟ اضغط مرة تانية'; setTimeout(()=>{clearArmed=false;$('b-clear').textContent='حذف كل البيانات';},3000); return; }
+    mem={inv:[],pay:[],arc:[]}; save(); render(); clearArmed=false; $('b-clear').textContent='حذف كل البيانات'; toast('تم حذف كل شي');
+  };
+
+  resetInv(); resetPay(); render();
+})();
+</script>
+</body>
+</html>
