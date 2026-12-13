@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="رواتب">
+<meta name="theme-color" content="#0b1433">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>ساعات ورواتب العمال</title>
+<meta name="description" content="تطبيق لحساب ساعات العمل الشهرية والراتب البروتو والنيتو لكل عامل. ترفع كشوفات الرواتب بصيغة PDF فيقرأها التطبيق تلقائياً ويرتبها في جدول شهري لكل عامل مع المجاميع. A payroll hours tracker that reads German Brutto-Netto payslip PDFs, on a navy background with a monthly table per worker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Red+Hat+Display:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#141f48;--line:#26336a;--ink:#eef1fb;--mute:#a9b2d6;--a:#4fc1c6;--b:#f7e463;--c:#e8452c;--blue:#3b4fd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Cairo","Red Hat Display",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.n{font-family:"Red Hat Display","Cairo",sans-serif;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+main{max-width:1000px;margin:auto;padding:16px}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:12px;min-height:44px;padding:8px 16px;cursor:pointer;background:var(--blue);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible,select:focus-visible,.btn:focus-within{outline:3px solid var(--b);outline-offset:2px}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+button.danger{background:var(--c)}
+input,select,textarea{font:inherit;font-size:16px;background:#0e1838;color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 10px;width:100%}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+h1,h2,h3{margin:0;line-height:1.15}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:8px 0 16px}
+header h1{font-size:clamp(28px,6vw,42px);font-weight:800}
+header p{margin:4px 0 0;color:var(--mute)}
+.up{background:var(--a);color:#06202a;font-weight:800;padding:10px 20px}
+.up input{display:none}
+#msg{display:none;background:var(--card);border-inline-start:4px solid var(--a);border-radius:10px;padding:10px 14px;margin-bottom:14px;white-space:pre-line}
+#msg.err{border-color:var(--c)}
+</style>
+<header>
+  <div>
+    <h1>ساعات ورواتب العمال</h1>
+    <p>ارفع كشوفات الرواتب (PDF) وكل شهر بينحسب لحالو</p>
+  </div>
+  <label class="btn up" for="files">⬆ رفع كشوفات PDF<input id="files" type="file" accept="application/pdf,.pdf" multiple></label>
+</header>
+<div id="msg" role="status"></div>
+
+<style>
+#workers{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:20px}
+.w{background:var(--card);border:2px solid transparent;border-radius:16px;padding:14px;text-align:start;display:grid;gap:4px;color:var(--ink);min-height:auto}
+.w.on{border-color:var(--b)}
+.w b{font-size:18px}
+.w small{color:var(--mute);font-weight:400}
+.w .row{display:flex;justify-content:space-between;gap:8px;font-weight:400;font-size:14px;color:var(--mute)}
+.w .row span:last-child{color:var(--ink);font-weight:600}
+.addw{border:2px dashed var(--line);background:transparent;color:var(--mute)}
+</style>
+<section id="workers"></section>
+<div class="tools" id="allbar" style="margin:-6px 0 20px"><button id="pdfall" style="background:var(--b);color:#1a1a00;font-weight:800">⬇ PDF كل العمال (مشاركة)</button></div>
+
+<style>
+#detail{background:var(--card);border-radius:20px;padding:18px;display:none}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+.top h2{font-size:clamp(26px,5vw,36px);font-weight:800}
+.top .sub{color:var(--mute);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.st{background:var(--bg);border-radius:14px;padding:12px}
+.st small{color:var(--mute);display:block;font-size:13px}
+.st b{font-size:clamp(20px,4.5vw,30px);font-weight:800}
+.st.h b{color:var(--a)}.st.br b{color:var(--b)}.st.ne b{color:#7fe3a0}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bars{display:grid;gap:6px;margin-bottom:18px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:14px}
+.bar i{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--a),var(--blue))}
+.bar span:last-child{text-align:end}
+table{width:100%;border-collapse:collapse}
+td.n{white-space:nowrap}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:start}
+th{font-size:13px;color:var(--mute);font-weight:600}
+tfoot td{font-weight:800;border-bottom:0;color:var(--b)}
+td .acts{display:flex;gap:6px}
+td .acts button{min-height:36px;padding:4px 10px;font-size:14px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 4px}.opt{display:none}td .acts{flex-direction:column}td .acts button{min-height:34px;padding:2px 8px}}
+</style>
+<section id="detail">
+  <div class="top">
+    <div><h2 id="dname"></h2><div class="sub" id="dsub"></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <label>السنة<select id="year"></select></label>
+      <button class="ghost" id="rename">✎ الاسم</button>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="st h"><small>مجموع الساعات</small><b class="n" id="sh"></b></div>
+    <div class="st br"><small>مجموع البروتو</small><b class="n" id="sb"></b></div>
+    <div class="st ne"><small>مجموع النيتو</small><b class="n" id="sn"></b></div>
+    <div class="st"><small>عدد الأشهر</small><b class="n" id="sm"></b></div>
+  </div>
+  <div class="bars" id="bars"></div>
+  <table id="tbl">
+    <thead><tr><th>الشهر</th><th>الساعات</th><th class="opt">أجر الساعة</th><th>البروتو</th><th>النيتو</th><th class="opt">الاقتطاعات</th><th></th></tr></thead>
+    <tbody></tbody>
+    <tfoot></tfoot>
+  </table>
+  <div class="tools">
+    <button id="pdf" style="background:var(--b);color:#1a1a00;font-weight:800">⬇ PDF كل الأشهر (مشاركة)</button>
+    <button id="addm">＋ إضافة شهر يدوياً</button>
+    <button class="ghost" id="copyt">نسخ الجدول</button>
+    <button class="ghost danger" id="delw" style="border:0">حذف العامل</button>
+  </div>
+</section>
+
+<style>
+#empty{text-align:center;color:var(--mute);padding:40px 10px}
+details.bk{margin-top:24px;background:var(--card);border-radius:16px;padding:14px}
+details.bk summary{cursor:pointer;font-weight:600;min-height:32px}
+details.bk p{color:var(--mute);font-size:14px}
+.note{color:var(--mute);font-size:13px;margin-top:20px}
+</style>
+<p id="empty">لسا ما في عمال. ارفع كشوفات الرواتب PDF من الزر فوق.</p>
+
+<details class="bk">
+  <summary>نسخة احتياطية / نقل البيانات</summary>
+  <p>البيانات بتنحفظ على هالجهاز بس. لتنقلها لجهاز تاني: انسخ النسخة الاحتياطية والصقها بالجهاز التاني واضغط استيراد.</p>
+  <div class="tools"><button id="bcopy">نسخ النسخة الاحتياطية</button><button class="ghost" id="bimp">استيراد من النص</button></div>
+  <textarea id="btext" rows="4" style="margin-top:10px" placeholder="الصق النسخة الاحتياطية هون"></textarea>
+</details>
+<p class="note">إذا في أكتر من كشف لنفس الشهر، التطبيق بياخد الأحدث (حسب تاريخ «Erstellt am») ويتجاهل القديم والمكرر.</p>
+</main>
+
+<style>
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:18px;width:min(440px,94vw)}
+dialog::backdrop{background:#0008}
+dialog form{display:grid;gap:10px}
+dialog .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+dialog .tools{justify-content:flex-start}
+</style>
+<dialog id="dlg"><form id="frm" method="dialog"></form></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<script>
+{
+const MON_AR=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const KEY='rawateb-v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=v=>v==null||isNaN(v)?'–':v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const hrs=v=>v==null||isNaN(v)?'–':(+v).toLocaleString('de-DE',{maximumFractionDigits:2});
+const $=id=>document.getElementById(id);
+
+const SEED={workers:{},slips:[]};
+
+let db;
+try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!db||!db.workers)db=JSON.parse(JSON.stringify(SEED));
+let cur=Object.keys(db.workers)[0]||null, year=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+
+function msg(t,err){const m=$('msg');m.textContent=t;m.className=err?'err':'';m.style.display=t?'block':'none'}
+
+// returns 'new' | 'updated' | 'dup' | 'older'
+function addSlip(s){
+  const i=db.slips.findIndex(x=>x.wk===s.wk&&x.y===s.y&&x.m===s.m);
+  if(i<0){db.slips.push(s);return'new'}
+  const o=db.slips[i];
+  if((s.created||'')===(o.created||'')&&s.brutto===o.brutto&&s.hours===o.hours)return'dup';
+  if((s.created||'')>(o.created||'')){db.slips[i]=s;return'updated'}
+  return'older';
+}
+
+function parseSlip(items){
+  const MONTHS=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+  const num=s=>{if(!/^-?[\d.]+,\d{2}-?$/.test(String(s).trim()))return null;let t=s.trim();const neg=t.endsWith('-')||t.startsWith('-');t=t.replace(/-/g,'').replace(/\./g,'').replace(',','.');const v=parseFloat(t);return neg?-v:v};
+  const it=items.filter(i=>i.s&&i.s.trim()).map(i=>({...i,s:i.s.trim(),r:i.x+i.w}));
+  const sorted=[...it].sort((a,b)=>b.y-a.y||a.x-b.x);
+  const lines=[];
+  for(const i of sorted){const l=lines.find(l=>Math.abs(l.y-i.y)<2.5);if(l)l.items.push(i);else lines.push({y:i.y,items:[i]})}
+  lines.forEach(l=>{l.items.sort((a,b)=>a.x-b.x);l.text=l.items.map(i=>i.s).join(' ')});
+  const full=lines.map(l=>l.text).join('\n');
+  const below=(label,maxDy=30)=>{
+    const lab=it.find(i=>i.s===label)||it.find(i=>i.s.startsWith(label));if(!lab)return null;
+    let best=null,bd=1e9;
+    for(const i of it){const v=num(i.s);if(v===null)continue;const dy=lab.y-i.y;if(dy<=1||dy>maxDy)continue;if(i.r<lab.x-25||i.x>lab.r+25)continue;const d=dy+Math.abs(i.r-lab.r)*.2;if(d<bd){bd=d;best=v}}
+    return best;
+  };
+  const o={};
+  const mm=full.match(new RegExp('('+MONTHS.join('|')+')\\s+(20\\d\\d)'));if(mm){o.m=MONTHS.indexOf(mm[1])+1;o.y=+mm[2]}
+  const pn=full.match(/P\.-Nr\.:\s*(\d+)/);if(pn)o.persNr=pn[1];
+  const li=lines.findIndex(l=>/^(Herrn|Frau)$/.test(l.items[0].s));
+  if(li>=0&&lines[li+1])o.name=lines[li+1].items.filter(i=>i.x<lines[li].items[0].x+300).map(i=>i.s).join(' ').trim();
+  const er=full.match(/Erstellt am (\d\d)\.(\d\d)\.(\d{4}) um (\d\d):(\d\d)/);if(er)o.created=`${er[3]}-${er[2]}-${er[1]}T${er[4]}:${er[5]}`;
+  o.hours=below('Anw.-Std.');o.rate=below('Std.-Lohn 1');
+  o.brutto=below('Gesamt-Brutto mtl.');o.netto=below('Nettoentgelt mtl.');o.payout=below('Auszahlungsbetrag',40);
+  if(o.brutto==null)o.brutto=below('Abrechnungs-Brutto');
+  if(o.hours==null){let h=0,f=false;for(const l of lines)if(/Stunden|Std\.?lohn/i.test(l.text)){const n=l.items.map(i=>num(i.s)).filter(v=>v!==null);if(n.length>=2){h+=n[0];f=true}}if(f)o.hours=h}
+  return o;
+}
+
+async function readPdf(file){
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const out=[];
+  for(let p=1;p<=doc.numPages;p++){
+    const tc=await (await doc.getPage(p)).getTextContent();
+    out.push(parseSlip(tc.items.map(i=>({s:i.str,x:i.transform[4],y:i.transform[5],w:i.width}))));
+  }
+  return out;
+}
+
+$('files').addEventListener('change',async e=>{
+  const files=[...e.target.files];if(!files.length)return;
+  if(!window.pdfjsLib){msg('ما قدرت حمّل قارئ الـ PDF. تأكد من الإنترنت وجرب مرة تانية.',true);return}
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const c={new:0,updated:0,dup:0,older:0},bad=[];let last=null;
+  for(const[k,f]of files.entries()){
+    msg(`عم اقرأ ${k+1} من ${files.length}…`);
+    try{
+      for(const s of await readPdf(f)){
+        if(!s.m||!s.name||s.brutto==null){bad.push(f.name);continue}
+        const wk=(s.persNr||'')+'|'+s.name.toLowerCase();
+        if(!db.workers[wk])db.workers[wk]={name:s.name,nick:'',persNr:s.persNr||''};
+        c[addSlip({wk,y:s.y,m:s.m,hours:s.hours??0,rate:s.rate,brutto:s.brutto,netto:s.netto??s.brutto,payout:s.payout,created:s.created||''})]++;
+        last={wk,y:s.y};
+      }
+    }catch(err){bad.push(f.name)}
+  }
+  e.target.value='';save();
+  if(last){cur=last.wk;year=last.y}
+  let t=`تمت القراءة: ${c.new} شهر جديد`;
+  if(c.updated)t+=`، ${c.updated} تحديث بكشف أحدث`;
+  if(c.dup)t+=`، ${c.dup} مكرر (تجاهلته)`;
+  if(c.older)t+=`، ${c.older} كشف أقدم من الموجود (تجاهلته)`;
+  if(bad.length)t+=`\nما قدرت اقرأ: ${bad.join('، ')}`;
+  msg(t,bad.length&&!c.new&&!c.updated);render();
+});
+
+const wName=w=>w.nick?`${w.nick}`:w.name;
+const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
+
+function render(){
+  const keys=Object.keys(db.workers);
+  if(cur&&!db.workers[cur])cur=keys[0]||null;
+  $('empty').style.display=keys.length?'none':'block';$('allbar').style.display=keys.length?'flex':'none';
+  $('workers').innerHTML=keys.map(k=>{
+    const w=db.workers[k],sl=db.slips.filter(s=>s.wk===k);
+    return`<button class="w${k===cur?' on':''}" data-k="${esc(k)}"><b>${esc(wName(w))}</b>${w.nick?`<small>${esc(w.name)}</small>`:''}
+    <span class="row"><span>الساعات</span><span class="n">${hrs(sum(sl,'hours'))}</span></span>
+    <span class="row"><span>النيتو</span><span class="n">${eur(sum(sl,'netto'))}</span></span>
+    <span class="row"><span>الأشهر</span><span class="n">${sl.length}</span></span></button>`}).join('')+
+    `<button class="w addw" id="addw">＋ إضافة عامل يدوياً</button>`;
+  const d=$('detail');
+  if(!cur){d.style.display='none';return}
+  d.style.display='block';
+  const w=db.workers[cur],all=db.slips.filter(s=>s.wk===cur);
+  const years=[...new Set(all.map(s=>s.y))].sort((a,b)=>b-a);
+  if(!years.includes(year))year=years[0]??new Date().getFullYear();
+  $('year').innerHTML=(years.length?years:[year]).map(y=>`<option${y===year?' selected':''}>${y}</option>`).join('');
+  $('dname').textContent=wName(w);
+  $('dsub').textContent=(w.nick?w.name+' · ':'')+(w.persNr?'رقم الموظف '+w.persNr:'');
+  const sl=all.filter(s=>s.y===year).sort((a,b)=>a.m-b.m);
+  const H=sum(sl,'hours'),B=sum(sl,'brutto'),N=sum(sl,'netto');
+  $('sh').textContent=hrs(H)+' h';$('sb').textContent=eur(B);$('sn').textContent=eur(N);$('sm').textContent=sl.length;
+  const mx=Math.max(1,...sl.map(s=>+s.hours||0));
+  $('bars').innerHTML=sl.map(s=>`<div class="bar"><span>${MON_AR[s.m-1]}</span><i style="width:${(s.hours/mx*100).toFixed(1)}%"></i><span class="n">${hrs(s.hours)}</span></div>`).join('');
+  $('tbl').tBodies[0].innerHTML=sl.length?sl.map(s=>{const i=db.slips.indexOf(s);return`<tr>
+    <td><b>${MON_AR[s.m-1]}</b><br><span class="n" style="color:var(--mute);font-size:12px">${String(s.m).padStart(2,'0')}/${s.y}</span></td>
+    <td class="n">${hrs(s.hours)}</td><td class="n opt">${eur(s.rate)}</td><td class="n">${eur(s.brutto)}</td><td class="n">${eur(s.netto)}</td>
+    <td class="n opt">${eur((s.brutto||0)-(s.netto||0))}</td>
+    <td><span class="acts"><button class="ghost" data-e="${i}" aria-label="تعديل">✎</button><button class="ghost" data-d="${i}" aria-label="حذف">🗑</button></span></td></tr>`}).join('')
+    :`<tr><td colspan="7" style="color:var(--mute)">ما في كشوفات لهالسنة</td></tr>`;
+  $('tbl').tFoot.innerHTML=sl.length?`<tr><td>المجموع ${year}</td><td class="n">${hrs(H)}</td><td class="opt"></td><td class="n">${eur(B)}</td><td class="n">${eur(N)}</td><td class="n opt">${eur(B-N)}</td><td></td></tr>`:'';
+}
+
+function dialog(html,onOk){
+  const f=$('frm');f.innerHTML=html+`<div class="tools"><button value="ok">حفظ</button><button class="ghost" value="x" formnovalidate>إلغاء</button></div>`;
+  f.onsubmit=ev=>{ev.preventDefault();if(ev.submitter&&ev.submitter.value==='x'){$('dlg').close();return}const r=onOk(new FormData(f));if(r!==false)$('dlg').close()};
+  $('dlg').showModal();
+}
+const fnum=v=>{v=String(v??'').trim().replace(/\s|€/g,'');if(!v)return null;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');const n=parseFloat(v);return isNaN(n)?null:n};
+const fmtIn=v=>v==null?'':String(v).replace('.',',');
+
+function monthForm(s){
+  const opts=MON_AR.map((n,i)=>`<option value="${i+1}"${s.m===i+1?' selected':''}>${n} (${i+1})</option>`).join('');
+  return`<h3>${s.created!==undefined&&s.wk?'تعديل الشهر':'إضافة شهر'}</h3>
+  <div class="g2"><label>الشهر<select name="m">${opts}</select></label><label>السنة<input name="y" inputmode="numeric" value="${s.y||year}" required></label></div>
+  <div class="g2"><label>الساعات<input name="hours" inputmode="decimal" value="${fmtIn(s.hours)}" required></label><label>أجر الساعة €<input name="rate" inputmode="decimal" value="${fmtIn(s.rate)}"></label></div>
+  <div class="g2"><label>البروتو €<input name="brutto" inputmode="decimal" value="${fmtIn(s.brutto)}" placeholder="فاضي = ساعات × أجر"></label><label>النيتو €<input name="netto" inputmode="decimal" value="${fmtIn(s.netto)}" placeholder="فاضي = البروتو"></label></div>`;
+}
+function readMonth(fd,base){
+  const hours=fnum(fd.get('hours'))??0,rate=fnum(fd.get('rate'));
+  let brutto=fnum(fd.get('brutto'));if(brutto==null)brutto=rate!=null?Math.round(hours*rate*100)/100:0;
+  let netto=fnum(fd.get('netto'));if(netto==null)netto=brutto;
+  return{...base,y:+fd.get('y'),m:+fd.get('m'),hours,rate,brutto,netto};
+}
+
+
+// --- tiny PDF writer (no library) ---
+function buildPdf(title,lines,sections){
+  const W=595,H=842,M=40,cols=[120,60,75,85,85,90],rowH=20;
+  const lat=t=>String(t).replace(/€/g,'EUR').replace(/[^\x20-\x7e\xa0-\xff]/g,'?').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  const tw=(t,sz,b)=>String(t).length*sz*(b?.58:.5);
+  const pages=[];let ops=[],y;
+  const newPage=()=>{ops=[];pages.push(ops);y=H-M};
+  const txt=(t,x,yy,sz,bold,right)=>{const xx=right?x-tw(t,sz,bold):x;ops.push(`BT /${bold?'F2':'F1'} ${sz} Tf ${xx.toFixed(1)} ${yy.toFixed(1)} Td (${lat(t)}) Tj ET`)};
+  const row=(cells,fill,bold,dark)=>{
+    if(y-rowH<M){newPage();row(head,[0.043,0.078,0.2],true,true)}
+    let x=M;const tot=cols.reduce((a,b)=>a+b,0);
+    if(fill)ops.push(`${fill.join(' ')} rg ${M} ${(y-rowH).toFixed(1)} ${tot} ${rowH} re f`);
+    ops.push(`0.75 G 0.5 w ${M} ${(y-rowH).toFixed(1)} m ${M+tot} ${(y-rowH).toFixed(1)} l S`);
+    ops.push(dark?'1 1 1 rg':'0.1 0.1 0.1 rg');
+    cells.forEach((c,i)=>{const sz=10;if(i===0)txt(c,x+5,y-14,sz,bold);else txt(c,x+cols[i]-5,y-14,sz,bold,true);x+=cols[i]});
+    ops.push('0 0 0 rg');y-=rowH;
+  };
+  let head;
+  newPage();
+  txt(title,M,y-10,18,true);y-=34;
+  lines.forEach(l=>{txt(l,M,y,11,false);y-=16});y-=8;
+  sections.forEach((sec,k)=>{
+    head=sec.head;
+    if(sec.heading){if(y-(rowH*3+24)<M)newPage();txt(sec.heading,M,y-12,13,true);y-=20;if(sec.sub){txt(sec.sub,M,y-8,9,false);y-=14}}
+    row(head,[0.043,0.078,0.2],true,true);
+    sec.rows.forEach(r=>row(r.c,r.sum?[0.93,0.93,0.97]:null,!!r.sum));
+    if(sec.foot)row(sec.foot,[0.97,0.89,0.39],true);
+    y-=18;
+  });
+  // assemble
+  const objs=[];const add=o=>{objs.push(o);return objs.length};
+  const cat=add(''),pg=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const kids=[];
+  pages.forEach((o,i)=>{const st=o.join('\n')+`\nBT /F1 8 Tf ${W-M-40} 20 Td (${i+1} / ${pages.length}) Tj ET`;const c=add(`<< /Length ${st.length} >>\nstream\n${st}\nendstream`);kids.push(add(`<< /Type /Page /Parent ${pg} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${c} 0 R >>`))});
+  objs[cat-1]=`<< /Type /Catalog /Pages ${pg} 0 R >>`;
+  objs[pg-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+  let out='%PDF-1.4\n';const off=[];
+  objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+  const xr=out.length;
+  out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
+  return bytes;
+}
+let dlNs=null;try{window.claude&&window.claude.use('downloads').then(d=>{dlNs=d}).catch(()=>{})}catch(e){}
+const HEAD=['Monat','Stunden','Std.-Lohn','Brutto','Netto','Abzüge'];
+const eurP=v=>v==null||isNaN(v)?'-':v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' EUR';
+function workerSection(k){
+  const w=db.workers[k],sl=db.slips.filter(s=>s.wk===k).sort((a,b)=>a.y-b.y||a.m-b.m),e=eurP;
+  const rows=[],years=[...new Set(sl.map(s=>s.y))];
+  for(const y of years){const ys=sl.filter(s=>s.y===y);
+    ys.forEach(s=>rows.push({c:[MON_AR[s.m-1]+' '+s.y,hrs(s.hours),e(s.rate),e(s.brutto),e(s.netto),e((s.brutto||0)-(s.netto||0))]}));
+    if(years.length>1)rows.push({sum:1,c:['Summe '+y,hrs(sum(ys,'hours')),'',e(sum(ys,'brutto')),e(sum(ys,'netto')),e(sum(ys,'brutto')-sum(ys,'netto'))]});}
+  const B=sum(sl,'brutto'),N=sum(sl,'netto');
+  return{w,sl,years,sec:{head:HEAD,rows,foot:['Gesamt ('+sl.length+' Monate)',hrs(sum(sl,'hours')),'',e(B),e(N),e(B-N)]}};
+}
+async function deliver(bytes,fn){
+  const blob=new Blob([bytes],{type:'application/pdf'});
+  if(dlNs){try{await dlNs.save({filename:fn,data:blob});msg('جاهز ✓')}catch(err){if(!err||err.code!=='declined')msg('ما قدرت شارك الملف: '+(err&&err.code||err),true)}return}
+  const file=new File([blob],fn,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:fn})}catch(err){}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();msg('نزل الـ PDF ✓');
+}
+async function makePdf(){
+  const r=workerSection(cur);
+  if(!r.sl.length){msg('ما في أشهر لهالعامل',true);return}
+  const bytes=buildPdf('Arbeitsstunden und Lohn - Übersicht',
+    ['Mitarbeiter: '+r.w.name+(r.w.persNr?'   (Pers.-Nr. '+r.w.persNr+')':''),'Erstellt am: '+new Date().toLocaleDateString('de-DE')],[r.sec]);
+  const fn=('Lohn_'+r.w.name+'_'+r.sl[0].y+(r.years.length>1?'-'+r.sl[r.sl.length-1].y:'')).replace(/[^A-Za-z0-9_-]+/g,'_')+'.pdf';
+  await deliver(bytes,fn);
+}
+async function makePdfAll(){
+  const ks=Object.keys(db.workers).filter(k=>db.slips.some(s=>s.wk===k));
+  if(!ks.length){msg('ما في كشوفات',true);return}
+  const parts=ks.map(workerSection),e=eurP;
+  const all=parts.flatMap(p=>p.sl),B=sum(all,'brutto'),N=sum(all,'netto');
+  const summary={heading:'Zusammenfassung',head:['Mitarbeiter','Stunden','Monate','Brutto','Netto','Abzüge'],
+    rows:parts.map(p=>{const b=sum(p.sl,'brutto'),n=sum(p.sl,'netto');return{c:[p.w.name,hrs(sum(p.sl,'hours')),String(p.sl.length),e(b),e(n),e(b-n)]}}),
+    foot:['Alle Mitarbeiter',hrs(sum(all,'hours')),String(all.length),e(B),e(N),e(B-N)]};
+  const secs=parts.map(p=>({...p.sec,heading:p.w.name,sub:p.w.persNr?'Pers.-Nr. '+p.w.persNr:''}));
+  const bytes=buildPdf('Arbeitsstunden und Lohn - Alle Mitarbeiter',
+    [ks.length+' Mitarbeiter','Erstellt am: '+new Date().toLocaleDateString('de-DE')],[summary,...secs]);
+  await deliver(bytes,'Lohn_alle_Mitarbeiter_'+new Date().toLocaleDateString('de-DE').replace(/\./g,'-')+'.pdf');
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.k){cur=t.dataset.k;year=null;render();$('detail').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(t.id==='pdfall'){makePdfAll().catch(err=>msg('خطأ بالـ PDF: '+err.message,true));return}
+  if(t.id==='pdf'){makePdf().catch(err=>msg('خطأ بالـ PDF: '+err.message,true));return}
+  if(t.id==='addw'){dialog(`<h3>عامل جديد</h3><label>الاسم<input name="name" required></label><label>اسم الشهرة (اختياري)<input name="nick" placeholder="مثلاً أبو …"></label>`,fd=>{
+    const name=fd.get('name').trim();if(!name)return false;const k='|'+name.toLowerCase();db.workers[k]={name,nick:fd.get('nick').trim(),persNr:''};cur=k;save();render()});return}
+  if(t.id==='rename'){const w=db.workers[cur];dialog(`<h3>اسم العامل</h3><label>الاسم الكامل<input name="name" value="${esc(w.name)}" required></label><label>اسم الشهرة (اختياري)<input name="nick" value="${esc(w.nick)}" placeholder="مثلاً أبو …"></label>`,fd=>{w.name=fd.get('name').trim()||w.name;w.nick=fd.get('nick').trim();save();render()});return}
+  if(t.id==='addm'){dialog(monthForm({y:year,rate:db.slips.filter(s=>s.wk===cur).map(s=>s.rate).filter(Boolean).pop()}),fd=>{
+    const s=readMonth(fd,{wk:cur,created:new Date().toISOString().slice(0,16)});
+    const i=db.slips.findIndex(x=>x.wk===cur&&x.y===s.y&&x.m===s.m);if(i>=0)db.slips[i]=s;else db.slips.push(s);year=s.y;save();render()});return}
+  if(t.dataset.e){const i=+t.dataset.e,o=db.slips[i];dialog(monthForm(o),fd=>{const s=readMonth(fd,o);const j=db.slips.findIndex((x,k)=>k!==i&&x.wk===o.wk&&x.y===s.y&&x.m===s.m);if(j>=0)db.slips.splice(j,1);db.slips[db.slips.indexOf(o)]=s;year=s.y;save();render()});return}
+  if(t.dataset.d){const o=db.slips[+t.dataset.d];dialog(`<h3>حذف ${MON_AR[o.m-1]} ${o.y}؟</h3><p style="margin:0;color:var(--mute)">الساعات ${hrs(o.hours)} · البروتو ${eur(o.brutto)}</p>`,()=>{db.slips.splice(db.slips.indexOf(o),1);save();render()});$('frm').querySelector('[value=ok]').textContent='حذف';$('frm').querySelector('[value=ok]').classList.add('danger');return}
+  if(t.id==='delw'){const w=db.workers[cur];dialog(`<h3>حذف ${esc(wName(w))} وكل كشوفاتو؟</h3>`,()=>{db.slips=db.slips.filter(s=>s.wk!==cur);delete db.workers[cur];cur=null;save();render()});$('frm').querySelector('[value=ok]').textContent='حذف';$('frm').querySelector('[value=ok]').classList.add('danger');return}
+  if(t.id==='copyt'){const w=db.workers[cur],sl=db.slips.filter(s=>s.wk===cur&&s.y===year).sort((a,b)=>a.m-b.m);
+    const txt=[wName(w)+' — '+year,'الشهر\tالساعات\tالبروتو\tالنيتو',...sl.map(s=>`${MON_AR[s.m-1]}\t${hrs(s.hours)}\t${eur(s.brutto)}\t${eur(s.netto)}`),`المجموع\t${hrs(sum(sl,'hours'))}\t${eur(sum(sl,'brutto'))}\t${eur(sum(sl,'netto'))}`].join('\n');
+    navigator.clipboard.writeText(txt).then(()=>msg('انسخ الجدول ✓'),()=>msg('ما قدرت انسخ',true));return}
+  if(t.id==='bcopy'){const j=JSON.stringify(db);$('btext').value=j;navigator.clipboard.writeText(j).then(()=>msg('انسخت النسخة الاحتياطية ✓'),()=>msg('النسخة بالمربع تحت، انسخها يدوياً'));return}
+  if(t.id==='bimp'){try{const d=JSON.parse($('btext').value);if(!d.workers||!Array.isArray(d.slips))throw 0;
+    let n=0;for(const[k,w]of Object.entries(d.workers))if(!db.workers[k])db.workers[k]=w;for(const s of d.slips)if(addSlip(s)!=='dup')n++;save();render();msg(`تم الاستيراد (${n} شهر)`)}catch(err){msg('النص مو نسخة احتياطية صحيحة',true)}return}
+});
+$('year').addEventListener('change',e=>{year=+e.target.value;render()});
+render();
+}
+</script>
+</body>
+</html>
