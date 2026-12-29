@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>باحث ملفات JSON</title>
-<meta name="claude:search" content="Arabic right-to-left tool for searching a JSON file. A person opens or pastes a JSON file, then searches its rows by code or name, taps sample values, clears the whole table, and opens a row to copy it. It shows name, code, street and house number only. Cobalt header with a large search box above a results table. Also: JSON viewer, JSON lookup, JSON table.">
+<meta name="claude:search" content="Arabic right-to-left tool for searching a JSON file. A person opens or pastes a JSON file, then searches its rows by code or name, taps sample values, clears the whole table, gets an orange warning when a code comes up again, and opens a row to copy it. It shows name, code, street and house number only. Cobalt header with a large search box above a results table. Also: JSON viewer, JSON lookup, JSON table.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="باحث JSON">
@@ -79,6 +79,12 @@ td button{padding:0;background:none;color:var(--link);font-weight:700;text-align
 mark{background:var(--hit);color:inherit;border-radius:2px}
 #none,#empty{padding:28px 0;font-size:18px}
 #more{margin-top:16px;background:var(--blue);color:#fff}
+#again{background:#ff8a00;color:#1a0d00;font-weight:700;font-size:18px;padding:14px 16px;border-radius:8px;margin-bottom:12px}
+tr.two td{background:light-dark(#ffd9a8,#6b3a00)}tr.one td{background:light-dark(#e3eaff,#1b2650)}
+.tag{display:block;width:max-content;max-width:100%;font-size:13px;font-weight:700;margin-top:4px;padding:1px 8px;border-radius:4px;background:#1240e0;color:#fff}
+.two .tag,.tag.two{background:#ff8a00;color:#1a0d00}.tag.dup{background:#b0005e!important;color:#fff!important}
+#dtag{padding:12px 18px 0}
+#unmark{margin-top:16px;margin-inline-end:8px;background:var(--soft);color:var(--link)}#unmark.sure{background:#b3001b;color:#fff}
 #miss{margin:0 0 10px;color:var(--mute)}
 @media(max-width:600px){th,td{padding:12px 6px;white-space:normal;overflow-wrap:anywhere;font-size:15px}}
 dialog{width:min(620px,calc(100vw - 24px));max-height:88vh;border:0;border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
@@ -92,13 +98,15 @@ dt{color:var(--mute);font-size:14px}dd{margin:0;font-size:18px;overflow-wrap:any
 </style>
 <main class="in">
 <div class="info"><span id="count" aria-live="polite"></span><span id="src"></span></div>
+<div id="again" role="alert" hidden></div>
 <p id="miss" hidden></p>
 <div class="scroll" id="wrap"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
 <p id="none" hidden>لا توجد نتيجة. جرّب جزءًا من الكود أو الاسم، أو اختر «كل الأعمدة».</p>
 <p id="empty" hidden>الجدول فارغ. افتح ملف JSON أو الصق نصه لتبدأ البحث.</p>
+<button id="unmark" hidden>امسح علامات التكرار</button>
 <button id="more" hidden>اعرض المزيد</button>
 </main>
-<dialog id="dlg" aria-labelledby="dt"><div class="dh"><h2 id="dt"></h2><button class="ghost" id="close">إغلاق</button></div><dl id="dl"></dl><div class="df"><button id="copy">انسخ البيانات</button></div></dialog>
+<dialog id="dlg" aria-labelledby="dt"><div class="dh"><h2 id="dt"></h2><button class="ghost" id="close">إغلاق</button></div><div id="dtag"></div><dl id="dl"></dl><div class="df"><button id="copy">انسخ البيانات</button></div></dialog>
 
 <script>
 {
@@ -112,6 +120,7 @@ const SAMPLE=JSON.stringify([
 let tables=[],T=null,hits=[],shown=50,cur=null,name='';
 const isO=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const str=v=>v==null?'':typeof v==='object'?(Array.isArray(v)&&v.every(x=>x===null||typeof x!=='object')?v.join('، '):JSON.stringify(v,null,1)):v===true?'نعم':v===false?'لا':String(v);
+let seen=new Map,last=null,wait,demo=true,dirty=false;
 const norm=s=>s.toLowerCase().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
 
 // يحفظ الأرقام الطويلة (مثل أرقام التتبع) دون تقريب حيث يدعم المتصفح ذلك
@@ -173,6 +182,9 @@ function prep(t){
     }
   }else t.cols=c;
   t.idx=t.rows.map(r=>{const m=new Map;for(const[k,v]of r)m.set(k,norm(v));return m});
+  // مفتاح الصف: الكود، وإلا الاسم
+  t.key=i=>{const m=t.idx[i];return(t.code&&m.get(t.code))||(t.name&&m.get(t.name))||''};
+  t.dup=new Map;if(t.code)for(const m of t.idx){const k=m.get(t.code);if(k)t.dup.set(k,(t.dup.get(k)||0)+1)}
   t.L=c=>t.lab.get(c)||c;
   return t;
 }
@@ -219,7 +231,34 @@ function search(){
     res.push([v.includes(q)?0:v.some(x=>x.startsWith(q))?1:v.some(x=>x.includes(q))?2:3,i]);
   });
   res.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-  hits=res.map(x=>x[1]);shown=50;draw();
+  hits=res.map(x=>x[1]);shown=50;
+  // كود مطابق تمامًا أو نتيجة وحيدة = «طلع»
+  clearTimeout(wait);
+  const ex=q&&T.code?hits.find(i=>T.idx[i].get(T.code)===q):undefined;
+  const i=ex??(q&&hits.length===1?hits[0]:undefined),k=i===undefined?'':T.key(i);
+  if(k!==last){last=null;$('again').hidden=true}
+  if(k&&k!==last)wait=setTimeout(()=>mark(i),1200);
+  draw();
+}
+const when=t=>new Date(t).toLocaleString('ar-u-nu-latn',{weekday:'long',hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'});
+const times=n=>n===1?'طلع مرة':n===2?'طلع مرتين':'عدد المرات: '+n;
+function mark(i){
+  clearTimeout(wait);
+  const k=T.key(i);if(!k||k===last)return;
+  last=k;dirty=false;const old=seen.get(k),n=(old?old[0]:0)+1;
+  seen.set(k,[n,Date.now()]);save();
+  const a=$('again');a.hidden=!old;
+  if(old)a.textContent='انتباه: '+(T.rows[i].get(T.code||T.name))+' طلع '+(n===2?'مرة ثانية':'من قبل، وهذه المرة رقم '+n)+'. آخر مرة: '+when(old[1]);
+  draw();
+}
+const save=()=>{if(!demo)db(s=>s.put([...seen],'seen')).catch(()=>{})};
+function unmark(){clearTimeout(wait);seen=new Map;$('again').hidden=true;save()}
+function tags(i){
+  const k=T.key(i),n=seen.get(k)?.[0]||0,d=T.dup.get(k)||0,o=[];
+  const add=(t,c)=>{const e=document.createElement('span');e.className='tag '+c;e.textContent=t;o.push(e)};
+  if(n)add(times(n),n>1?'two':'');
+  if(d>1)add('مكرر في الملف: '+d,'dup');
+  return o;
 }
 function fill(el,text,on){
   const q=$('q').value.trim(),i=on&&q?text.toLowerCase().indexOf(q.toLowerCase()):-1;
@@ -238,15 +277,17 @@ function draw(){
     const r=T.rows[i],tr=document.createElement('tr');
     cols.forEach((c,j)=>{const td=document.createElement('td'),v=r.get(c)||'';let e=td;
       if(!j){e=document.createElement('button');td.append(e)}
-      fill(e,v||(j?'':'عرض'),on(c));e.dir='auto';td.title=v;tr.append(td)});
-    tr.onclick=()=>open_(i);return tr}));
+      fill(e,v||(j?'':'عرض'),on(c));e.dir='auto';td.title=v;if(!j)td.append(...tags(i));tr.append(td)});
+    const n=seen.get(T.key(i))?.[0];if(n)tr.className=n>1?'two':'one';
+    tr.onclick=()=>{mark(i);open_(i)};return tr}));
   $('count').textContent=q?(hits.length?'النتائج: '+hits.length+' من '+T.rows.length:'لا نتائج'):'عدد الصفوف: '+T.rows.length;
-  $('none').hidden=!!hits.length;$('wrap').hidden=!hits.length;$('more').hidden=hits.length<=shown;
+  $('none').hidden=!!hits.length;$('wrap').hidden=!hits.length;$('more').hidden=hits.length<=shown;$('unmark').hidden=!seen.size;
 }
 function open_(i){
   cur=T.rows[i];
   $('dt').textContent=[T.code,T.name].map(c=>c&&cur.get(c)).filter(Boolean).join(' · ')||'صف '+(i+1);
   $('dl').replaceChildren(...T.cols.filter(c=>cur.has(c)).map(c=>{const d=document.createElement('div'),a=document.createElement('dt'),b=document.createElement('dd');a.textContent=T.L(c);b.textContent=cur.get(c)||'—';b.dir='auto';d.append(a,b);return d}));
+  $('dtag').replaceChildren(...tags(i));
   $('copy').textContent='انسخ البيانات';$('dlg').showModal();
 }
 // حفظ آخر ملف في هذا المتصفح فقط
@@ -255,26 +296,29 @@ function take(text,nm){
   try{use(text,nm)}catch(e){
     $('msg').textContent=e.message==='empty'?'الملف فارغ.':e.message==='norows'?'الملف سليم لكن لا يوجد فيه جدول أو صفوف.':'هذا ليس JSON سليمًا. التفاصيل: '+e.message;
     $('msg').hidden=false;return false}
+  if(demo){demo=false;unmark();draw()}
   db(s=>s.put({text,nm},'last')).catch(()=>{});return true;
 }
 function wipe(){
   tables=[];T=null;hits=[];cur=null;
   for(const i of['th','tb','ex','field','tab'])$(i).replaceChildren();
   $('q').value=$('txt').value='';$('q').disabled=$('field').disabled=true;
-  for(const i of['miss','wrap','none','more','tabWrap','msg','clear'])$(i).hidden=true;
+  clearTimeout(wait);last=null;
+  for(const i of['again','unmark','miss','wrap','none','more','tabWrap','msg','clear'])$(i).hidden=true;
   $('count').textContent=$('src').textContent='';$('empty').hidden=false;
 }
-let touched=false,ct;
-const calm=()=>{clearTimeout(ct);$('clear').classList.remove('sure');$('clear').textContent='تفريغ الجدول'};
-$('clear').onclick=()=>{
-  if(!$('clear').classList.contains('sure')){$('clear').classList.add('sure');$('clear').textContent='اضغط مرة ثانية للتأكيد';ct=setTimeout(calm,4000);return}
-  calm();touched=true;wipe();db(s=>s.put({empty:1},'last')).catch(()=>{});
-};
+let touched=false;
+const twice=(id,label,fn)=>{const b=$(id);let t;const calm=()=>{clearTimeout(t);b.classList.remove('sure');b.textContent=label};
+  b.onclick=()=>{if(b.classList.contains('sure')){calm();fn()}else{b.classList.add('sure');b.textContent='اضغط مرة ثانية للتأكيد';t=setTimeout(calm,4000)}}};
+twice('clear','تفريغ الجدول',()=>{touched=true;demo=false;unmark();wipe();db(s=>s.put({empty:1},'last')).catch(()=>{})});
+twice('unmark','امسح علامات التكرار',()=>{unmark();draw()});
 async function read(f){if(!f)return;touched=true;try{take(await f.text(),f.name)}catch(e){$('msg').textContent='تعذّر قراءة الملف.';$('msg').hidden=false}}
 $('file').onchange=e=>{read(e.target.files[0]);e.target.value=''};
 $('pasteBtn').onclick=()=>{const b=$('pasteBox');b.hidden=!b.hidden;$('pasteBtn').setAttribute('aria-expanded',!b.hidden);if(!b.hidden)$('txt').focus()};
 $('load').onclick=()=>{touched=true;if(take($('txt').value,'نص ملصق')){$('pasteBox').hidden=true;$('pasteBtn').setAttribute('aria-expanded',false);$('txt').value=''}};
-let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(search,120)};
+let tm;$('q').oninput=()=>{dirty=true;clearTimeout(tm);tm=setTimeout(search,120)};
+$('q').onkeydown=e=>{if(e.key!=='Enter')return;clearTimeout(tm);if(!T)return;if(dirty)last=null;search();const w=norm($('q').value),i=T.code?hits.find(i=>T.idx[i].get(T.code)===w):undefined,j=i??(w&&hits.length===1?hits[0]:undefined);if(j!==undefined)mark(j);$('q').select()};
+$('q').addEventListener('paste',()=>{last=null});
 $('field').onchange=search;$('tab').onchange=e=>setTable(+e.target.value);
 $('more').onclick=()=>{shown+=50;draw()};
 $('close').onclick=()=>$('dlg').close();
@@ -288,13 +332,13 @@ use(SAMPLE,'بيانات تجريبية، افتح ملفك لاستبدالها
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({q:$('q').value,f:$('field').value,t:$('tab').value,p:$('txt').value}));
 const start=async d=>{
-  try{const l=await db(s=>s.get('last'));if(l&&!touched)l.empty?wipe():use(l.text,l.nm)}catch(e){}
+  try{const l=await db(s=>s.get('last'));if(l&&!touched){const m=await db(s=>s.get('seen'));if(!touched){demo=false;seen=new Map(m||[]);l.empty?wipe():use(l.text,l.nm)}}}catch(e){}
   if(!d||touched)return;
   if(d.t&&tables[+d.t])$('tab').value=d.t,setTable(+d.t);
   if(d.f&&[...$('field').options].some(o=>o.value===d.f))$('field').value=d.f;
   if(d.p){$('txt').value=d.p;$('pasteBox').hidden=false}
   if(d.q)$('q').value=d.q;
-  search();
+  if(T){search();clearTimeout(wait)}
 };
 hot?.ready?hot.ready(start):start(hot?.data);
 }
