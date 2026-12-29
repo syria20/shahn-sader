@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>باحث ملفات JSON</title>
+<meta name="claude:search" content="Arabic right-to-left tool for searching a JSON file. A person opens or pastes a JSON file, then searches its rows by code or name, taps sample values, and opens a row to see and copy every field. Cobalt header with a large search box above a results table. Also: JSON viewer, JSON lookup, JSON table.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="باحث JSON">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d14,#f1f3fb);--soft:light-dark(#eef2ff,#161c33);--line:light-dark(#cbd4f2,#2c3558);--mute:light-dark(#4c5470,#a9b2d0);--blue:#1240e0;--link:light-dark(#1240e0,#9db4ff);--hit:light-dark(#ffe45c,#7a6400)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans Arabic',Tahoma,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+button,input,select,textarea{font:inherit;color:inherit}
+button,.pick{min-height:44px;padding:8px 16px;border:0;border-radius:6px;cursor:pointer;font-weight:500}
+:focus-visible{outline:3px solid #ff9d00;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--blue);color:#fff;padding-block:22px 24px}
+h1{font-size:32px;line-height:1.15;margin:0 0 14px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.pick{background:#fff;color:#1240e0;display:inline-flex;align-items:center}
+.pick:focus-within{outline:3px solid #ff9d00;outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.ghost{background:#0c2fae;color:#fff}
+#q{width:100%;height:60px;border:0;border-radius:8px;padding:0 18px;font-size:20px;background:#fff;color:#0b0d14}
+#q::placeholder{color:#5a6280}
+#pasteBox{margin-bottom:16px}
+#txt{width:100%;height:130px;border:0;border-radius:8px;padding:12px;background:#fff;color:#0b0d14;direction:ltr;margin-bottom:8px}
+#msg{margin:0 0 14px;padding:10px 14px;border-radius:6px;background:#fff;color:#a40020;font-weight:500}
+.drag header{background:#0c2fae}
+</style>
+<header><div class="in">
+<h1>باحث ملفات JSON</h1>
+<div class="acts">
+<label class="pick">افتح ملف JSON<input type="file" id="file"></label>
+<button class="ghost" id="pasteBtn" aria-expanded="false">الصق النص</button>
+</div>
+<div id="pasteBox" hidden><textarea id="txt" aria-label="نص JSON" placeholder='[{"code":"A1","name":"..."}]'></textarea><button class="pick" id="load">اعرض الجدول</button></div>
+<p id="msg" role="alert" hidden></p>
+<input id="q" type="search" autocomplete="off" placeholder="ابحث بالكود أو الاسم" aria-label="ابحث بالكود أو الاسم">
+</div></header>
+
+<style>
+.bar{background:var(--soft);padding-block:14px}
+.sel{display:flex;flex-wrap:wrap;gap:12px}
+.sel label{flex:1 1 150px;font-size:14px;color:var(--mute)}
+.sel select{display:block;width:100%;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+#ex{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:15px}
+#ex button{background:var(--bg);color:var(--link);border:1px solid var(--line);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<section class="bar"><div class="in">
+<div class="sel">
+<label>ابحث في<select id="field"></select></label>
+<label id="tabWrap" hidden>الجدول<select id="tab"></select></label>
+</div>
+<div id="ex"></div>
+</div></section>
+
+<style>
+main{padding-block:18px 48px}
+.info{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;margin-bottom:10px}
+#count{font-weight:700;font-size:20px}#src{color:var(--mute);overflow-wrap:anywhere}
+.scroll{overflow-x:auto;border-block:2px solid var(--ink)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:start;padding:12px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+th{background:var(--soft);font-weight:700}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
+td button{padding:0;background:none;color:var(--link);font-weight:700;text-align:start;min-width:44px}
+mark{background:var(--hit);color:inherit;border-radius:2px}
+#none{padding:28px 0;font-size:18px}
+#more{margin-top:16px;background:var(--blue);color:#fff}
+dialog{width:min(620px,calc(100vw - 24px));max-height:88vh;border:0;border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}
+.dh{position:sticky;top:0;background:var(--blue);color:#fff;padding:14px 18px;display:flex;gap:12px;justify-content:space-between;align-items:center}
+.dh h2{margin:0;font-size:20px;overflow-wrap:anywhere}
+dl{margin:0;padding:6px 18px}
+dl div{padding:10px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--mute);font-size:14px}dd{margin:0;font-size:18px;overflow-wrap:anywhere;white-space:pre-wrap}
+.df{padding:12px 18px 18px}.df button{background:var(--blue);color:#fff}
+</style>
+<main class="in">
+<div class="info"><span id="count" aria-live="polite"></span><span id="src"></span></div>
+<div class="scroll" id="wrap"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+<p id="none" hidden>لا توجد نتيجة. جرّب جزءًا من الكود أو الاسم، أو اختر «كل الأعمدة».</p>
+<button id="more" hidden>اعرض المزيد</button>
+</main>
+<dialog id="dlg" aria-labelledby="dt"><div class="dh"><h2 id="dt"></h2><button class="ghost" id="close">إغلاق</button></div><dl id="dl"></dl><div class="df"><button id="copy">انسخ البيانات</button></div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i), KEY='المفتاح', VAL='القيمة';
+const SAMPLE=JSON.stringify([
+{code:'1001',name:'أحمد خليل',city:'دمشق',weight:12.5,price:45},
+{code:'1002',name:'سارة منصور',city:'حلب',weight:8,price:30},
+{code:'1003',name:'محمد العلي',city:'حمص',weight:21,price:74},
+{code:'1004',name:'ليلى حداد',city:'اللاذقية',weight:5.5,price:22},
+{code:'1005',name:'عمر ناصر',city:'حماة',weight:16,price:58}]);
+let tables=[],T=null,hits=[],shown=50,cur=null,name='';
+const isO=v=>v&&typeof v==='object'&&!Array.isArray(v);
+const str=v=>v==null?'':typeof v==='object'?(Array.isArray(v)&&v.every(x=>x===null||typeof x!=='object')?v.join('، '):JSON.stringify(v,null,1)):v===true?'نعم':v===false?'لا':String(v);
+const norm=s=>s.toLowerCase().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+
+// يحفظ الأرقام الطويلة (مثل أرقام التتبع) دون تقريب حيث يدعم المتصفح ذلك
+const rev=(k,v,c)=>typeof v==='number'&&c&&/^-?\d+$/.test(c.source||'')&&!Number.isSafeInteger(v)?c.source:v;
+function parse(t){
+  t=t.replace(/^\uFEFF/,'').trim();
+  if(!t)throw Error('empty');
+  try{return JSON.parse(t,rev)}catch(e){
+    const l=t.split(/\r?\n/).filter(x=>x.trim());
+    if(l.length>1)try{return l.map(x=>JSON.parse(x,rev))}catch(_){}
+    throw e;
+  }
+}
+function flat(o,m=new Map,p='',d=0){
+  for(const k of Object.keys(o)){const v=o[k];if(isO(v)&&d<2&&Object.keys(v).length)flat(v,m,p+k+'.',d+1);else m.set(p+k,str(v))}
+  return m;
+}
+function rowsOf(a){
+  if(a.length>1&&a.every(Array.isArray)&&a[0].every(x=>typeof x==='string'))
+    return a.slice(1).map(r=>new Map(a[0].map((h,i)=>[h||'عمود '+(i+1),str(r[i])])));
+  return a.map(r=>isO(r)?flat(r):Array.isArray(r)?new Map(r.map((x,i)=>['عمود '+(i+1),str(x)])):new Map([[VAL,str(r)]]));
+}
+function find(v,path,out,d){
+  if(d>5)return;
+  if(Array.isArray(v)){if(v.length)out.push({path,rows:rowsOf(v)});return}
+  if(!isO(v))return;
+  const ks=Object.keys(v),objs=ks.filter(k=>isO(v[k]));
+  if(ks.length>1&&objs.length===ks.length){
+    out.push({path,map:1,rows:ks.map(k=>new Map([[KEY,k],...flat(v[k])]))});
+    if(ks.length>50)return;
+  }else if(ks.length>1&&ks.every(k=>v[k]===null||typeof v[k]!=='object'))
+    out.push({path,flat:1,rows:ks.map(k=>new Map([[KEY,k],[VAL,str(v[k])]]))});
+  for(const k of ks)find(v[k],path?path+'.'+k:k,out,d+1);
+}
+const CODE=[/^(code|كود|الكود|رمز|الرمز)$/i,/(code|كود|رمز|sku|barcode|باركود)/i,/^(id|no|nr|number|رقم|الرقم|nummer)$/i,/(^|[._ -])(id|no|nr)$|[a-z]Id$|رقم|number|nummer/i,/^المفتاح$/];
+const NAME=[/^(name|الاسم|اسم|الإسم|إسم|title)$/i,/(name|اسم|إسم|title|عنوان|وصف|description|bezeichnung)/i,/^القيمة$/];
+const pickCol=(cols,rs,not)=>{for(const r of rs){const c=cols.find(c=>c!==not&&r.test(c));if(c)return c}};
+function prep(t){
+  if(t.cols)return t;
+  const s=new Set;for(const r of t.rows)for(const k of r.keys())s.add(k);
+  let c=[...s];t.code=pickCol(c,CODE);t.name=pickCol(c,NAME,t.code);
+  const head=[t.code,t.name].filter(Boolean);
+  t.cols=[...head,...c.filter(x=>!head.includes(x))];
+  t.idx=t.rows.map(r=>{const m=new Map;for(const[k,v]of r)m.set(k,norm(v));return m});
+  return t;
+}
+const opt=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o};
+function setTable(i){
+  T=prep(tables[i]);
+  const f=[];
+  if(T.code&&T.name)f.push(opt('*cn','الكود والاسم'));
+  f.push(opt('*all','كل الأعمدة'),...T.cols.map(c=>opt('c:'+c,c)));
+  $('field').replaceChildren(...f);
+  // أمثلة حقيقية من الجدول
+  const ex=[],add=(r,c)=>{const v=r&&c&&r.get(c);if(v&&v.length<40&&!ex.includes(v))ex.push(v)};
+  const n=T.rows.length,a=T.rows[0],b=T.rows[n>>1],z=T.rows[n-1],c1=T.code||T.cols[0],c2=T.name||T.cols[1];
+  add(a,c1);add(b,c2);add(z,c1);add(a,c2);
+  const lab=document.createElement('span');lab.textContent='أمثلة من الجدول:';
+  $('ex').replaceChildren(...(ex.length?[lab]:[]),...ex.slice(0,4).map(v=>{const x=document.createElement('button');x.textContent=v;x.onclick=()=>{$('q').value=v;search()};return x}));
+  search();
+}
+function use(text,nm){
+  const v=parse(text),out=[];find(v,'',out,0);
+  if(!out.length&&isO(v)&&Object.keys(v).length)out.push({path:'',rows:[flat(v)]});
+  if(!out.length)throw Error('norows');
+  const w=t=>t.flat?2:t.map?1:0;
+  // القوائم الحقيقية أولًا ثم الأكبر عددًا
+  const simple=t=>[...t.rows[0].keys()].join()===VAL?1:0;
+  out.sort((a,b)=>(w(a)+simple(a)*2)-(w(b)+simple(b)*2)||b.rows.length-a.rows.length);
+  tables=out.slice(0,200);name=nm;
+  $('tab').replaceChildren(...tables.map((t,i)=>opt(i,(t.path||'الملف كاملًا')+' ('+t.rows.length+')')));
+  $('tabWrap').hidden=tables.length<2;
+  $('src').textContent=nm;$('msg').hidden=true;$('q').value='';
+  setTable(0);
+}
+function search(){
+  const q=norm($('q').value),w=q.split(' ').filter(Boolean),f=$('field').value;
+  const cs=f==='*cn'?[T.code,T.name]:f==='*all'?T.cols:[f.slice(2)];
+  const res=[];
+  T.idx.forEach((m,i)=>{
+    if(!q)return res.push([0,i]);
+    const v=cs.map(c=>m.get(c)||''),all=v.join('\n');
+    if(!w.every(x=>all.includes(x)))return;
+    res.push([v.includes(q)?0:v.some(x=>x.startsWith(q))?1:v.some(x=>x.includes(q))?2:3,i]);
+  });
+  res.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  hits=res.map(x=>x[1]);shown=50;draw();
+}
+function fill(el,text,on){
+  const q=$('q').value.trim(),i=on&&q?text.toLowerCase().indexOf(q.toLowerCase()):-1;
+  if(i<0){el.textContent=text;return}
+  const m=document.createElement('mark');m.textContent=text.slice(i,i+q.length);
+  el.append(text.slice(0,i),m,text.slice(i+q.length));
+}
+function draw(){
+  const cols=T.cols.slice(0,12),q=$('q').value.trim(),f=$('field').value;
+  const on=c=>f==='*all'||(f==='*cn'?c===T.code||c===T.name:f==='c:'+c);
+  if(f.startsWith('c:')&&!cols.includes(f.slice(2)))cols.push(f.slice(2));
+  const h=document.createElement('tr');
+  for(const c of cols){const e=document.createElement('th');e.scope='col';e.textContent=c;h.append(e)}
+  $('th').replaceChildren(h);
+  $('tb').replaceChildren(...hits.slice(0,shown).map(i=>{
+    const r=T.rows[i],tr=document.createElement('tr');
+    cols.forEach((c,j)=>{const td=document.createElement('td'),v=r.get(c)||'';let e=td;
+      if(!j){e=document.createElement('button');td.append(e)}
+      fill(e,v||(j?'':'عرض'),on(c));e.dir='auto';td.title=v;tr.append(td)});
+    tr.onclick=()=>open_(i);return tr}));
+  $('count').textContent=q?(hits.length?'النتائج: '+hits.length+' من '+T.rows.length:'لا نتائج'):'عدد الصفوف: '+T.rows.length;
+  $('none').hidden=!!hits.length;$('wrap').hidden=!hits.length;$('more').hidden=hits.length<=shown;
+}
+function open_(i){
+  cur=T.rows[i];
+  $('dt').textContent=[T.code,T.name].map(c=>c&&cur.get(c)).filter(Boolean).join(' · ')||'صف '+(i+1);
+  $('dl').replaceChildren(...T.cols.filter(c=>cur.has(c)).map(c=>{const d=document.createElement('div'),a=document.createElement('dt'),b=document.createElement('dd');a.textContent=c;b.textContent=cur.get(c)||'—';b.dir='auto';d.append(a,b);return d}));
+  $('copy').textContent='انسخ البيانات';$('dlg').showModal();
+}
+// حفظ آخر ملف في هذا المتصفح فقط
+const db=fn=>new Promise((ok,no)=>{try{const r=indexedDB.open('json-search',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction('f','readwrite'),x=fn(t.objectStore('f'));t.oncomplete=()=>{ok(x.result);r.result.close()};t.onerror=()=>no(t.error)}}catch(e){no(e)}});
+function take(text,nm){
+  try{use(text,nm)}catch(e){
+    $('msg').textContent=e.message==='empty'?'الملف فارغ.':e.message==='norows'?'الملف سليم لكن لا يوجد فيه جدول أو صفوف.':'هذا ليس JSON سليمًا. التفاصيل: '+e.message;
+    $('msg').hidden=false;return false}
+  db(s=>s.put({text,nm},'last')).catch(()=>{});return true;
+}
+let touched=false;
+async function read(f){if(!f)return;touched=true;try{take(await f.text(),f.name)}catch(e){$('msg').textContent='تعذّر قراءة الملف.';$('msg').hidden=false}}
+$('file').onchange=e=>{read(e.target.files[0]);e.target.value=''};
+$('pasteBtn').onclick=()=>{const b=$('pasteBox');b.hidden=!b.hidden;$('pasteBtn').setAttribute('aria-expanded',!b.hidden);if(!b.hidden)$('txt').focus()};
+$('load').onclick=()=>{touched=true;if(take($('txt').value,'نص ملصق')){$('pasteBox').hidden=true;$('pasteBtn').setAttribute('aria-expanded',false);$('txt').value=''}};
+let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(search,120)};
+$('field').onchange=search;$('tab').onchange=e=>setTable(+e.target.value);
+$('more').onclick=()=>{shown+=50;draw()};
+$('close').onclick=()=>$('dlg').close();
+$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(T.cols.filter(c=>cur.has(c)).map(c=>c+': '+cur.get(c)).join('\n'));$('copy').textContent='تم النسخ'}catch(e){$('copy').textContent='تعذّر النسخ'}};
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
+addEventListener('dragleave',()=>document.body.classList.remove('drag'));
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');read(e.dataTransfer.files[0])});
+
+use(SAMPLE,'بيانات تجريبية، افتح ملفك لاستبدالها');
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({q:$('q').value,f:$('field').value,t:$('tab').value,p:$('txt').value}));
+const start=async d=>{
+  try{const l=await db(s=>s.get('last'));if(l&&!touched)use(l.text,l.nm)}catch(e){}
+  if(!d||touched)return;
+  if(d.t&&tables[+d.t])$('tab').value=d.t,setTable(+d.t);
+  if(d.f&&[...$('field').options].some(o=>o.value===d.f))$('field').value=d.f;
+  if(d.p){$('txt').value=d.p;$('pasteBox').hidden=false}
+  if(d.q)$('q').value=d.q;
+  search();
+};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
